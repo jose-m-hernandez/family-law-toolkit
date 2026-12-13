@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- CI no longer runs the barred-strings scan and no longer reads its private list; the owner scans each open pull request from their own machine.
+
 ## [0.2.0] - 2026-11-22
 
 ### Added
