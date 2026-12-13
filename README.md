@@ -400,4 +400,4 @@ CI runs them on macOS in the `pdf-tests` job.
 
 The tests use invented data.
 
-CI also runs a private-string scan on every push and pull request; contributors do not run it, CI does. How it works and how to try it: [docs/barred-strings-scan.md](docs/barred-strings-scan.md).
+The owner runs a private-string scan on each open pull request from their own machine; CI does not run it and never holds the private list. How it works and how to try it: [docs/barred-strings-scan.md](docs/barred-strings-scan.md).

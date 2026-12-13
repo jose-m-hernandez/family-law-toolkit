@@ -2,6 +2,8 @@
 
 Date: 2026-10-19
 
+> **Superseded 2026-12-12** by `2026-12-12-ci-holds-no-private-list.md` (CI must not hold the private list).
+
 ## The rule
 
 > **Every push and every pull request runs the barred-strings scan. A failure
