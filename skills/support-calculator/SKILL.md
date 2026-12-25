@@ -35,9 +35,15 @@ Optional flags:
 - `--a-cost-share-percent PERCENT`: Parent A's share of the costs, if the person
   chooses the split instead of giving the two adjusted figures.
 
-A cost needs either both adjusted figures or `--a-cost-share-percent`. Run with
-`--help` to see every flag. Exit status 0 means a report was printed; 2 means
-the run could not proceed, with one line on standard error saying why.
+A cost needs either both adjusted figures or `--a-cost-share-percent`. Give each
+flag once, except `--a-time-percent`. Write amounts as plain numbers, such as
+9500.00, with no comma or dollar sign. Run with `--help` to see every flag.
+
+Exit status 0 means a report was printed. 2 means the run could not proceed, and
+one line on standard error says which flag is wrong and what to do. Pass that
+line on. Remove a comma or a dollar sign if that is all it asks for; for anything
+else, ask the person, and never change a figure yourself. If the line says
+"internal error", the fault is in the toolkit and not in the figures.
 
 ## How to answer
 
