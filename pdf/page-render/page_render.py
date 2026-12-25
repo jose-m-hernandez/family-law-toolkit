@@ -321,6 +321,7 @@ def png_dims(path):
 
 
 def sha256(path):
+    """The file's sha256, as hex digits."""
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -488,6 +489,7 @@ def run(args):
 
 
 def main(argv=None):
+    """Read the command line, run the tool, and return its exit status."""
     ap = argparse.ArgumentParser(
         prog="page_render.py",
         description="Render chosen pages of a PDF to PNG images, with a contact sheet and a manifest.",

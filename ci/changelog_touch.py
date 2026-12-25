@@ -50,10 +50,12 @@ class Closed(Exception):
 
 
 def say(msg):
+    """Print one line of output, with the prefix that marks it as this check."""
     print(PREFIX + msg)
 
 
 def git(*args):
+    """Run git with these arguments and return the finished process, whatever its status."""
     return subprocess.run(
         ["git"] + list(args),
         stdin=subprocess.DEVNULL,
@@ -63,6 +65,7 @@ def git(*args):
 
 
 def resolve(rev, label):
+    """The full commit id of rev, or Closed. label is what the message calls it."""
     if rev.startswith("-") or not rev:
         raise Closed("cannot resolve %s; failing closed" % label)
     proc = git("rev-parse", "--verify", "--quiet", rev + "^{commit}")
@@ -73,6 +76,7 @@ def resolve(rev, label):
 
 
 def read_changelog(rev, label):
+    """The lines of CHANGELOG.md as committed at rev, or Closed."""
     proc = git("show", "%s:CHANGELOG.md" % rev)
     if proc.returncode != 0:
         raise Closed("CHANGELOG.md missing at %s; failing closed" % label)
@@ -84,6 +88,7 @@ def read_changelog(rev, label):
 
 
 def section(lines, start):
+    """The lines after the heading at index start, up to the next "## " heading."""
     out = []
     for line in lines[start + 1:]:
         if line.startswith("## "):
@@ -93,6 +98,7 @@ def section(lines, start):
 
 
 def unreleased_section(lines, label):
+    """The lines under the one "## [Unreleased]" heading, or Closed when there is not exactly one."""
     idx = [i for i, ln in enumerate(lines) if ln.rstrip(" ") == UNRELEASED
            and ln.startswith(UNRELEASED)]
     if len(idx) != 1:
@@ -104,16 +110,19 @@ def unreleased_section(lines, label):
 
 
 def entries(sec):
+    """The entry lines of a section, counted, so that a repeated line counts twice."""
     return Counter(ln for ln in sec if ENTRY_RE.match(ln))
 
 
 def new_release_headings(base_lines, head_lines):
+    """(line index, version) of each release heading that head has and the merge base lacks."""
     old = set(base_lines)
     return [(i, RELEASE_RE.match(ln).group(1)) for i, ln in enumerate(head_lines)
             if RELEASE_RE.match(ln) and ln not in old]
 
 
 def run(args):
+    """Apply the rules above and return 0 or 1; what cannot be checked raises Closed."""
     base = resolve(args.base, "base")
     head = resolve(args.head, "head")
     proc = git("merge-base", base, head)
@@ -150,6 +159,7 @@ def run(args):
 
 
 def main(argv):
+    """Read the arguments and return the exit status."""
     parser = argparse.ArgumentParser(prog="changelog_touch.py")
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", default="HEAD")

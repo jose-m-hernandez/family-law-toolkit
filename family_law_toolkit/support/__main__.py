@@ -261,6 +261,7 @@ def _combination_refusal(values):
 
 
 def _run(arguments):
+    """Parse, check, compute, print. Returns 0; every refusal is an exception."""
     if console.wants_help(arguments):
         console.write("stdout", _HELP_TEXT + "\n")
         return 0

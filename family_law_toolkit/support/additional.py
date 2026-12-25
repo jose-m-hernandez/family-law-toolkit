@@ -40,6 +40,8 @@ class SplitEnd:
 
 @dataclasses.dataclass(frozen=True)
 class AdditionalSupport:
+    """The costs as entered and how they divide: by a typed share, or at each end of the support."""
+
     childcare: object  # Fraction, or None when not entered
     health: object  # Fraction, or None when not entered
     total_cents: int
@@ -60,6 +62,7 @@ def _split_cents(total_cents, a_exact):
 
 
 def _end(result, label, support_cents, a_adjusted, b_adjusted, total_cents, ranged):
+    """One end of the support amount as a SplitEnd, or a refusal (spec 4.2 and 3.3, row 7)."""
     support = Fraction(support_cents, 100)
     a_reduced, b_reduced = a_adjusted, b_adjusted
     if result.payer == "A":

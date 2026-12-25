@@ -99,6 +99,7 @@ def _silence_stdout():
 
 
 def _write_message(error):
+    """What to print when output could not be written: the reason, and that it may be cut short."""
     number = getattr(error, "errno", None)
     reason = _WRITE_REASONS.get(number)
     if reason is None:
@@ -121,6 +122,7 @@ def _shown_path(filename):
 
 
 def _frames(error):
+    """The calls an error passed through, outermost first."""
     return traceback.extract_tb(error.__traceback__)
 
 

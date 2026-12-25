@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jose Miguel Hernandez
-"""Plain-text report for the guideline result.
+"""The calculator's report as plain text: every fixed sentence, and the order of the lines.
 
 Every page starts with the identity line. There is one way to produce report
 text, render_report(result), and it takes no option that could change that.
@@ -167,10 +167,12 @@ def paginate(body_lines):
 
 
 def _parent(letter):
+    """`Parent A` for "A"; "none" stays as it is."""
     return "none" if letter == "none" else "Parent " + letter
 
 
 def _support_label(result):
+    """What the support line is called; in a low-income range it is only the top of the range."""
     if result.lia.applies:
         # Not an answer: the range below is the output (FC 4055(c)).
         return "Top of the support range, before any low-income reduction (FC 4055(a), (b)(4))"
@@ -178,6 +180,7 @@ def _support_label(result):
 
 
 def _low_income_lines(result):
+    """The FC 4055(b)(7) section: the threshold, and the range when the adjustment applies."""
     lia = result.lia
     lines = [
         LOW_INCOME_HEADING,
@@ -249,6 +252,7 @@ def _allocation_lines(result, shown):
 
 
 def _percent_text(hundredths):
+    """Hundredths of a percent as text: 5702 is 57.02."""
     return cents_text(hundredths)
 
 
@@ -330,6 +334,7 @@ def _additional_lines(result):
 
 
 def _additional_notes(result):
+    """The closing notes of spec section 5 (N1 to N4) that go with a split."""
     extra = result.additional
     if extra is None:
         return []

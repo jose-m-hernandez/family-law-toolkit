@@ -43,6 +43,7 @@ def count_run(output):
 
 
 def run_suite(folder):
+    """Run one suite in a child process, print its output, and return (tests run, passed)."""
     name = os.path.basename(os.path.normpath(folder))
     proc = subprocess.run(
         [sys.executable, "-c", CHILD],
@@ -65,6 +66,7 @@ def run_suite(folder):
 
 
 def main(argv):
+    """Run every suite, print a total, and return the exit status."""
     if argv:
         folders = [os.path.abspath(a) for a in argv]
     else:

@@ -10,6 +10,7 @@ assert len(LONG) > 600
 
 
 def simple():
+    """One small table, with a heading and a paragraph."""
     return ("# Exhibit A\n\nIntro paragraph about the Willow Creek Exhibit.\n\n"
             "| Item | Qty | Note |\n|---|---|---|\n"
             "| Brass whistle | 4 | **fragile** item |\n"
@@ -17,10 +18,12 @@ def simple():
 
 
 def long_cell():
+    """A cell that needs several lines."""
     return "| Id | Narrative |\n|---|---|\n| 1 | %s |\n| 2 | short |\n" % LONG
 
 
 def many_rows(n=130):
+    """A table of n rows, enough for several pages."""
     out = ["# Ledger", "", "| No | Vessel | Remark |", "|:--|--|--:|"]
     for i in range(n):
         out.append("| R%04d | Vessel Alder-%d | remark uniq%04d for row %d |" % (i, i, i, i))
@@ -28,23 +31,28 @@ def many_rows(n=130):
 
 
 def ragged():
+    """A row with a cell missing."""
     return "| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |\n| 4 | 5 |\n"
 
 
 def no_table():
+    """Text with no table in it."""
     return "# Just text\n\nNo tables here | but a pipe.\n"
 
 
 def escaped_pipes():
+    """A cell with a pipe in it, escaped by a backslash."""
     return "| Expr | Meaning |\n|---|---|\n| a \\| b | either a or b |\n"
 
 
 def non_ascii():
+    """Accents, curly quotes and a dash, which every supported font has."""
     return ("| Nombre | Cita |\n|---|---|\n"
             "| Zoë Núñez | café “quoted” — naïve façade |\n")
 
 
 def unsupported():
+    """An emoji, which no supported font has."""
     return "| A | B |\n|---|---|\n| \U0001F600 | x |\n"
 
 
@@ -86,6 +94,7 @@ def narrow_dates():
 
 
 def write(d, name, text):
+    """Write text to a file called name in folder d, and return its path."""
     p = os.path.join(d, name)
     with open(p, "w", encoding="utf-8") as f:
         f.write(text)

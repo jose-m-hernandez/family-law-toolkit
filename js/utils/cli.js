@@ -114,6 +114,7 @@ function places(error) {
     );
 }
 
+/** The debug lines for an error, or nothing when they are off. */
 function debugText(error) {
   if (!debugOn()) return '';
   const code = error.code ? ` (${error.code})` : '';
@@ -131,6 +132,7 @@ function complain(text) {
   process.stderr.write(text);
 }
 
+/** Say that standard output could not be written, and end with status 1. */
 function reportLostOutput(name, error) {
   const reason = WRITE_REASONS[error.code] || error.code || error.name;
   complain(
@@ -140,6 +142,7 @@ function reportLostOutput(name, error) {
   process.exitCode = 1;
 }
 
+/** Say that the toolkit itself went wrong, where, and how to report it. */
 function reportFault(name, error) {
   const place = (places(error).find((line) => /(^|\()js\//.test(line)) || '').replace(/^.*\(|\)$/g, '');
   const rerun = debugOn() ? '' : ` To see where it stopped, run it again with ${DEBUG_VARIABLE}=1 set.`;

@@ -100,6 +100,7 @@ class Allocation:
 
 
 def _parse_children(name, value):
+    """The number of children, 1 to 10, or InputError."""
     if isinstance(value, bool) or not isinstance(value, int):
         raise InputError("{%s} must be a whole number" % name, name)
     if value not in MULTIPLIERS:
@@ -108,6 +109,7 @@ def _parse_children(name, value):
 
 
 def _parse_same_time_sharing(name, value):
+    """"yes", "no" or None, or InputError."""
     if value is None:
         return None
     if not isinstance(value, str) or value not in SAME_TIME_SHARING_CHOICES:
@@ -116,6 +118,7 @@ def _parse_same_time_sharing(name, value):
 
 
 def _shares_differ(shares):
+    """True when one share of time was given per child and they are not all the same."""
     return shares is not None and any(share != shares[0] for share in shares)
 
 

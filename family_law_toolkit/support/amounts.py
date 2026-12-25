@@ -36,6 +36,7 @@ class InputError(ValueError):
 
 
 def _refuse(name, problem):
+    """An InputError about one parameter, saying what is wrong with it."""
     return InputError("{%s} %s" % (name, problem), name)
 
 

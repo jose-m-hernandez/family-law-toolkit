@@ -750,6 +750,7 @@ def run(args):
 
 
 def main(argv=None):
+    """Read the command line, run the tool, and return its exit status."""
     ap = argparse.ArgumentParser(
         prog="md_table_pdf.py",
         description="Render the pipe tables of a Markdown file to a landscape US Letter PDF.",

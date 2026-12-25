@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jose Miguel Hernandez
-"""Command line: python3 -m family_law_toolkit.compare --old FILE --new FILE."""
+"""Command line: python3 -m family_law_toolkit.compare --old FILE --new FILE.
+
+This file reads the two files and turns every refusal into a sentence (docs/specs/compare-drafts.md,
+sections 3 and 7). What counts as a difference is in differences.py, and the report in report.py.
+Exit status: 0 the files are identical byte for byte, 1 they differ, 2 the comparison could not run.
+"""
 
 import errno
 import os
@@ -49,6 +54,7 @@ comparison could not run.""".format(educational=console.EDUCATIONAL_LINE, limit=
 
 
 def _build_parser():
+    """Two required options, each `append`, so that one given twice can be seen and refused."""
     parser = console.OneLineParser(prog=_PROG, allow_abbrev=False, add_help=False)
     parser.add_argument("--old", required=True, action="append")
     parser.add_argument("--new", required=True, action="append")
@@ -120,6 +126,7 @@ def _paths(arguments):
 
 
 def _run(arguments):
+    """The checks of section 7 in their order, then the report. Returns 0 or 1."""
     if console.wants_help(arguments):
         console.write("stdout", _HELP_TEXT + "\n")
         return 0
