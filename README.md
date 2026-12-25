@@ -42,7 +42,7 @@ It works out the guideline formula of California Family Code (FC) section 4055 o
 | Flag | What to type |
 |---|---|
 | `--a-ndi`, `--b-ndi` | Each parent's monthly net disposable income. The tool never works out tax or deductions. |
-| `--a-time-percent` | Parent A's share of time, from 0 to 100. |
+| `--a-time-percent` | Parent A's share of time, from 0 to 100. If it differs from child to child, repeat the flag once per child: `--a-time-percent 30 --a-time-percent 40 --children 2`. |
 | `--children` | How many children, from 1 to 10. |
 | `--minimum-wage-hourly` | The state minimum wage per hour. The low-income test uses it. |
 | `--same-time-sharing-arrangement` | Optional: `yes` or `no`. With `yes` and two or more children, the report also divides the support by child. |
