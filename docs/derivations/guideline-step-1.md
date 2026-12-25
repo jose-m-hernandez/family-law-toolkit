@@ -16,7 +16,7 @@ The monthly threshold (hourly minimum wage × 40 × 52 ÷ 12) is this toolkit's 
 
 ## Scope cuts
 
-Step 1 does not do the following, so this derivation does not use it:
+Step 1 does not do the following, so this derivation does not use it. Two of these came later, in `guideline-step-2.md`: one share of time per child (reading R13) and the (b)(8) allocation (readings R7 to R12).
 
 - R6: FC 4059 deductions are not computed; net disposable income is an input.
 - FC 4055(b)(1)(D): no averaging for different time-share arrangements per child; one time-share applies to all children.

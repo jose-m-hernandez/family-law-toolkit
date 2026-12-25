@@ -18,4 +18,5 @@ release time from memory does not. Semantic Versioning tells a user whether an
 upgrade can break them.
 
 The cost is one line per change. A check that fails a pull request which does
-not touch `CHANGELOG.md` is planned as its own change.
+not touch `CHANGELOG.md` was planned as its own change, and is now
+`ci/changelog_touch.py`.

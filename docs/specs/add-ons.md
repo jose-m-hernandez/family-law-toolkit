@@ -1,6 +1,6 @@
 # Add-ons: behaviour spec
 
-Date: 2026-11-19.
+Date: 2026-11-19. Built in version 0.2.0. Of the build consequences in section 9, only the recorded run in each harness (O7) is still to come.
 
 Written from requirements only: what a parent preparing California family-law paperwork needs when a child-support figure has to be split between two parents with extra costs on top. "Add-ons" is this feature's internal name; the printed lines say "additional child support (FC 4062)". Every person, number and example is invented.
 
@@ -68,7 +68,7 @@ FC 4061(c) speaks of gross income, and FC 4061(b)(2) speaks of net disposable in
 
 ### 3.3 Refusals
 
-A run that cannot proceed prints one line to standard error and exits 2, as the `support` command does. It prints nothing to standard output. The messages name the option in the person's words and end with the existing pointer to `--help`.
+A run that cannot proceed prints one line to standard error and exits 2, as the `support` command does. It prints nothing to standard output. The messages name the option in the person's words, say what to do, and end with the existing pointer to `--help`. With `FAMILY_LAW_TOOLKIT_DEBUG=1` in the environment, lines starting `debug: ` follow that line (`docs/decisions/2026-12-25-every-tool-explains-a-failure-the-same-way.md`).
 
 | # | Condition | Refused |
 |---|---|---|
@@ -174,9 +174,9 @@ This tool does not decide which costs qualify, whether a figure typed is right, 
 Build consequences and decided points; not legal sentences.
 
 - Every existing golden report gains the rest-state lines (section 6); `support --help` and its option count change (the parser has eleven options).
-- `tests/test_sources.py` pins FC 4055's hashes only; pinning FC 4061's and 4062's four hashes is a build step.
+- `tests/test_sources.py` pinned FC 4055's hashes only when this was written; pinning FC 4061's and 4062's four hashes is a build step.
 - **User-facing files that go stale when the options land.** The build changes each of these in the same release, and none is changed by this spec:
-  - the `AGENTS.md` Status paragraph, which now says "five required inputs … and one optional input" and is read by an agent talking to a person;
+  - the `AGENTS.md` Status paragraph, which said "five required inputs … and one optional input" when this was written, and is read by an agent talking to a person;
   - the README's calculator section;
   - the CHANGELOG entry.
 - **`--help` example.** `support --help` gains an example that uses the new options, on invented numbers (AO1's would do), so a person learns them from the help and not only from this spec.
