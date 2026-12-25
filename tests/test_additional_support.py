@@ -425,11 +425,11 @@ class AdditionalSupportTests(unittest.TestCase):
         self.assert_refused(
             (*AO1, "--childcare-monthly", "1.00", "--childcare-monthly", "2.00",
              "--a-cost-share-percent", "50"),
-            "--childcare-monthly was given more than once.")
+            "--childcare-monthly was given more than once. Give it once, with the value you mean.")
         self.assert_refused(
             (*AO1, *costs("1.00"), "--a-cost-share-percent", "50",
              "--a-cost-share-percent", "60"),
-            "--a-cost-share-percent was given more than once.")
+            "--a-cost-share-percent was given more than once. Give it once, with the value you mean.")
 
     def test_ao7_row7_a_reduced_figure_below_zero(self):
         # AO2's guideline inputs: basic support 1430.00 paid by A.

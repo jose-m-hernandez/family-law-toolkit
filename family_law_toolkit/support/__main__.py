@@ -164,19 +164,17 @@ def _input_problem(error):
 
 
 def _single_values(args):
-    """Every option's one value, or None when it was not given.
-
-    An additional child support option given twice is refused; the original ones keep the last.
-    """
+    """Every option's one value, or None when it was not given; a repeat is refused."""
     values = {}
     for name, flag in _FLAG_FOR_NAME.items():
         given = getattr(args, name) or []
         if name == _REPEATABLE:
             values[name] = given[0] if len(given) == 1 else given
-        elif len(given) > 1 and name in _ADDITIONAL:
-            raise console.UsageError("%s was given more than once" % flag)
+        elif len(given) > 1:
+            raise console.UsageError(
+                "%s was given more than once. Give it once, with the value you mean" % flag)
         else:
-            values[name] = given[-1] if given else None
+            values[name] = given[0] if given else None
     return values
 
 

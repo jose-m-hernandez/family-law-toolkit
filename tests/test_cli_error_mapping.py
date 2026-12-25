@@ -113,6 +113,24 @@ class CliErrorMappingTests(unittest.TestCase):
             "--a-time-percent is not a decimal number. It has a percent sign. Write the number "
             "alone, such as 15")
 
+    def test_a_flag_given_twice_is_refused(self):
+        # Only --a-time-percent may repeat, once per child. Every other flag used to keep the last
+        # value and print a report on it.
+        for flag, value in (("--a-ndi", "950"), ("--b-ndi", "2000.00"), ("--children", "1"),
+                            ("--minimum-wage-hourly", "21.00")):
+            with self.subTest(flag=flag):
+                self.assert_one_error_line(
+                    base_flags() + [flag, value],
+                    flag + " was given more than once. Give it once, with the value you mean")
+        arrangement = ["--same-time-sharing-arrangement", "yes"]
+        self.assert_one_error_line(
+            base_flags() + arrangement + arrangement,
+            arrangement[0] + " was given more than once. Give it once, with the value you mean")
+        # The first repeated flag, in the order --help lists them, is the one named.
+        self.assert_one_error_line(
+            base_flags(children=["2", "2"], b_ndi=["1", "2"]),
+            "--b-ndi was given more than once. Give it once, with the value you mean")
+
     def test_refusals_that_argv_cannot_reach_name_the_flag_too(self):
         with self.assertRaises(InputError) as maybe:
             compute("6000.00", "2000.00", "35", 2, "21.00", same_time_sharing_arrangement="maybe")
