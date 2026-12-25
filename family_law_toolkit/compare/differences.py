@@ -59,6 +59,20 @@ def check(data):
         raise Refused("no-text")
 
 
+def first_bad_line(data):
+    """The number, from 1, of the line holding the first byte that is not UTF-8.
+
+    Lines are counted as section 3.2 counts them. Call it only on data that check() refused as
+    not-utf-8.
+    """
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        before = data[:error.start].replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        return before.count(b"\n") + 1
+    raise ValueError("every byte is UTF-8")
+
+
 def describe_line_ends(kinds):
     """`LF`, `CRLF`, `CR`, `none` or `mixed (CRLF 3, LF 28)` (5.2)."""
     counts = [(kind, kinds.count(kind)) for kind in ("CRLF", "LF", "CR") if kind in kinds]

@@ -178,8 +178,8 @@ class ReportTests(unittest.TestCase):
             lines.append(err.decode().rstrip("\n"))
         self.assertEqual(phrase_hits([l.replace("python3 -m family_law_toolkit.compare: error: ", "") for l in lines]), [])
         # positive control: the last three lines are the three messages added above
-        self.assertEqual([l.split(": ")[-1] for l in lines[-3:]],
-                         ["cannot write output", "permission denied", "it could not be read"])
+        for line, start in zip(lines[-3:], (": cannot write output: ", ": permission denied. ", ": it could not be read (EIO). ")):
+            self.assertIn(start, line)
         # the help: every line but the help sentences and the Educational line
         help_lines = spec_help().split("\n")
         exempt = {EDUCATIONAL, NOT_CERTIFIED_SENTENCE}

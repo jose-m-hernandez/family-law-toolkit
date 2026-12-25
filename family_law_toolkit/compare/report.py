@@ -11,11 +11,10 @@ import unicodedata
 
 from family_law_toolkit import TOOLKIT_NAME, __version__
 from family_law_toolkit.compare.differences import DETAIL_LINE, DETAIL_LINE_HIDDEN, describe_line_ends
+from family_law_toolkit.console import EDUCATIONAL_LINE
+from family_law_toolkit.pages import paginate
 
 IDENTITY_LINE = TOOLKIT_NAME + " v" + __version__ + " — not certified for court filing"
-EDUCATIONAL_LINE = "Educational; not legal advice; not certified for court filing; consult counsel."
-PAGE_LINES = 60
-BODY_LINES_PER_PAGE = PAGE_LINES - 2  # the identity line and one blank line
 
 NOTES = (
     'This report lists differences in the text of the two files. It does not say whether any difference matters.',
@@ -62,16 +61,6 @@ def _wrap(line, indent=7):
     return textwrap.wrap(
         line, width=78, subsequent_indent=" " * indent, break_long_words=False, break_on_hyphens=False
     )
-
-
-def paginate(body_lines):
-    """Split body lines into pages; each page opens with the identity line."""
-    lines = list(body_lines)
-    chunks = [
-        lines[start:start + BODY_LINES_PER_PAGE]
-        for start in range(0, len(lines), BODY_LINES_PER_PAGE)
-    ] or [[]]
-    return ["\n".join([IDENTITY_LINE, ""] + chunk) for chunk in chunks]
 
 
 def _count(number, word):
@@ -210,4 +199,4 @@ def render_report(result, old_path, new_path):
     body += ["", "Notes"]
     for note in NOTES:
         body += _wrap("  " + note, 2)
-    return "\f".join(paginate(body)) + "\n"
+    return "\f".join(paginate(body, IDENTITY_LINE)) + "\n"
