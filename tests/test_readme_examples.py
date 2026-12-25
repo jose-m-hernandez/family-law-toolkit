@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jose Miguel Hernandez
-"""The README's two printed example reports equal what the commands print."""
+"""What the README shows a command printing is what the command prints."""
 
 import subprocess
 import sys
@@ -24,6 +24,8 @@ ADDITIONAL_COMMAND = (
     " --childcare-monthly 600.00 --uninsured-health-monthly 120.00"
     " --a-adjusted-ndi 5000.00 --b-adjusted-ndi 3000.00"
 )
+# The refused example, in "When something goes wrong".
+REFUSED_COMMAND = SUPPORT_COMMAND.replace("python3 ", "$ python3 ").replace("9500.00", "9,500.00")
 COMPARE_COMMAND = (
     INDENT + "python3 -m family_law_toolkit.compare"
     " --old docs/examples/letter-a.txt --new docs/examples/letter-b.txt"
@@ -99,6 +101,12 @@ class ReadmeExampleTests(unittest.TestCase):
         self.assertEqual(done.returncode, 1)
         self.assertEqual(done.stderr, "")
         self.assertEqual(block_after(COMPARE_COMMAND), done.stdout)
+
+    def test_the_refused_example_prints_the_line_under_it(self):
+        args = REFUSED_COMMAND.split("family_law_toolkit.support ")[1].split()
+        done = run_cli(*args)
+        self.assertEqual((done.returncode, done.stdout), (2, ""))
+        self.assertEqual(block_after(REFUSED_COMMAND), done.stderr)
 
 
 if __name__ == "__main__":
