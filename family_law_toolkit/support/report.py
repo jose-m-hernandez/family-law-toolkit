@@ -6,8 +6,10 @@ Every page starts with the identity line. There is one way to produce report
 text, render_report(result), and it takes no option that could change that.
 """
 
-from family_law_toolkit import TOOLKIT_NAME, __version__
-from family_law_toolkit.support.guideline import allocation, cents_text, fixed, money, plain
+from family_law_toolkit import TOOLKIT_NAME, __version__, pages
+from family_law_toolkit.pages import BODY_LINES_PER_PAGE, PAGE_LINES  # noqa: F401  (tests read both)
+from family_law_toolkit.support.amounts import cents_text, fixed, money, plain
+from family_law_toolkit.support.guideline import allocation
 
 IDENTITY_LINE = (
     TOOLKIT_NAME
@@ -18,8 +20,6 @@ IDENTITY_LINE = (
 CLOSING_LINE = (
     "This report is arithmetic on the figures you entered. It is not legal advice."
 )
-PAGE_LINES = 60
-BODY_LINES_PER_PAGE = PAGE_LINES - 2  # the identity line and one blank line
 
 NOTE_NDI = (
     "You enter net disposable income yourself. "
@@ -162,13 +162,8 @@ NOTE_ADDITIONAL_BASIC = (
 
 
 def paginate(body_lines):
-    """Split body lines into pages; each page opens with the identity line."""
-    lines = list(body_lines)
-    chunks = [
-        lines[start:start + BODY_LINES_PER_PAGE]
-        for start in range(0, len(lines), BODY_LINES_PER_PAGE)
-    ] or [[]]
-    return ["\n".join([IDENTITY_LINE, ""] + chunk) for chunk in chunks]
+    """This report's pages: pages.paginate with this report's identity line."""
+    return pages.paginate(body_lines, IDENTITY_LINE, BODY_LINES_PER_PAGE)
 
 
 def _parent(letter):

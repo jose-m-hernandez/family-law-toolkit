@@ -307,9 +307,13 @@ class ReportTests(unittest.TestCase):
         prefix = "python3 -m family_law_toolkit.support: error: "
         cases = (
             ("--a-ndi", "1,000", "is not a decimal number"),
-            ("--a-ndi", "NaN", "must be a finite number"),
+            ("--a-ndi", "NaN", "is not a decimal number"),
+            ("--a-ndi", "9_500", "is not a decimal number"),
+            ("--children", "1_0", "must be a whole number"),
+            ("--children", "2.5", "must be a whole number"),
             ("--a-ndi", "4000.001", "has more than 2 decimals"),
-            ("--a-ndi", "1E+30", "is too large"),
+            ("--a-ndi", "1E+30", "is not a decimal number"),
+            ("--a-ndi", "1" + "0" * 16, "is too large"),
             ("--b-ndi", "-0.01", "must not be negative"),
             ("--a-time-percent", "100.01", "must be between 0 and 100"),
             ("--children", "11", "must be between 1 and 10"),
@@ -327,7 +331,10 @@ class ReportTests(unittest.TestCase):
                 self.assertEqual(done.stdout, "")
                 lines = done.stderr.splitlines()
                 self.assertEqual(len(lines), 1, done.stderr)
-                self.assertEqual(lines[0], prefix + flag + " " + rest)
+                self.assertEqual(
+                    lines[0],
+                    prefix + flag + " " + rest + ". Run with --help to see what each flag means.",
+                )
                 self.assertNotIn("_", lines[0][len(prefix):])
                 self.assertNotIn(value, lines[0][len(prefix):])
 

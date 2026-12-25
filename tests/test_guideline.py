@@ -10,6 +10,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from family_law_toolkit.support import guideline
+from family_law_toolkit.support.amounts import round_to_cents
 from family_law_toolkit.support.guideline import compute, fixed, money
 
 GOLDEN_PATH = Path(__file__).resolve().parent / "golden" / "guideline_step1.json"
@@ -236,7 +237,11 @@ class GuidelineTests(unittest.TestCase):
             {"wage": "0"}, {"wage": "-21.00"}, {"wage": "Infinity"},
             {"a_ndi": "4000.001"}, {"b_ndi": "1.234"},
             {"time": "20.001"}, {"wage": "21.005"},
-            {"a_ndi": "1E+30"},
+            {"a_ndi": "1" + "0" * 16},
+            # Decimal() reads each of these; the help promises plain numbers only.
+            {"a_ndi": "1E+30"}, {"a_ndi": "1e4"}, {"a_ndi": "9_500"}, {"b_ndi": "\u0669\u0665"},
+            {"a_ndi": "\uff19\uff15"}, {"time": "1_5"}, {"wage": "2e1"}, {"a_ndi": ""},
+            {"a_ndi": "."}, {"a_ndi": "9 500"}, {"a_ndi": "--5"}, {"a_ndi": "5\n6"},
         ]
         names = {
             "a_ndi": "a_ndi", "b_ndi": "b_ndi", "time": "a_time_percent",
@@ -248,16 +253,26 @@ class GuidelineTests(unittest.TestCase):
                     quick(**kwargs)
                 (key, value), = kwargs.items()
                 self.assertIn(names[key], str(caught.exception))
-                if isinstance(value, str):
+                if isinstance(value, str) and value not in ("", "."):
                     self.assertNotIn(value, str(caught.exception))
 
+    def test_plain_numbers_are_read_exactly(self):
+        for text, value in (("9500", 9500), ("9500.", 9500), (".5", Fraction(1, 2)),
+                            (" 9500.05 ", Fraction(950005, 100)), ("+9500", 9500),
+                            ("0009500.00", 9500), ("9" * 16, int("9" * 16))):
+            with self.subTest(text=text):
+                self.assertEqual(quick(a_ndi=text).a_ndi, value)
+
     def test_exact_arithmetic_no_float(self):
-        tree = ast.parse(GUIDELINE_PATH.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Constant):
-                self.assertNotIsInstance(node.value, float)
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-                self.assertNotEqual(node.func.id, "float")
+        # Every module of the calculator, so that moving code between them keeps the promise.
+        paths = sorted(GUIDELINE_PATH.parent.glob("*.py"))
+        self.assertIn("amounts.py", [path.name for path in paths])
+        for path in paths:
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Constant):
+                    self.assertNotIsInstance(node.value, float, path.name)
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                    self.assertNotEqual(node.func.id, "float", path.name)
 
     def test_golden_step2_allocation(self):
         with GOLDEN_STEP2_PATH.open(encoding="utf-8") as handle:
@@ -312,10 +327,10 @@ class GuidelineTests(unittest.TestCase):
 
     def test_allocation_rounding_is_half_up_at_exact_half_cents(self):
         # Python's round() is half-even and would give 2 for 0.025.
-        self.assertEqual(guideline._cents(Fraction(1, 200)), 1)  # 0.005
-        self.assertEqual(guideline._cents(Fraction(5, 200)), 3)  # 0.025
-        self.assertEqual(guideline._cents(Fraction(7, 200)), 4)  # 0.035
-        self.assertEqual(guideline._cents(Fraction(1, 300)), 0)  # 0.00333..., below the half
+        self.assertEqual(round_to_cents(Fraction(1, 200)), 1)  # 0.005
+        self.assertEqual(round_to_cents(Fraction(5, 200)), 3)  # 0.025
+        self.assertEqual(round_to_cents(Fraction(7, 200)), 4)  # 0.035
+        self.assertEqual(round_to_cents(Fraction(1, 300)), 0)  # 0.00333..., below the half
 
     def test_allocation_bottom_end_is_support_times_one_minus_fraction(self):
         result = compute("2258.50", "612.53", "45", 3, "21.00",

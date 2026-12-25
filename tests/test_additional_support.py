@@ -728,13 +728,14 @@ class AdditionalSupportTests(unittest.TestCase):
         self.assertEqual(done.stdout.split("\n").count(CLOSING_LINE), 1)
         self.assertEqual(done.stdout.count(HEADING), 1)
 
-    def test_existing_refusals_are_unchanged(self):
+    def test_a_bad_guideline_value_reads_like_a_bad_cost(self):
         done = run_cli(*guideline("abc", "3000.00", "20"))
         self.assertEqual(done.returncode, 2)
         self.assertEqual(done.stdout, "")
         self.assertEqual(
             done.stderr,
-            "python3 -m family_law_toolkit.support: error: --a-ndi is not a decimal number\n",
+            "python3 -m family_law_toolkit.support: error: --a-ndi is not a decimal number."
+            + SUFFIX + "\n",
         )
 
 

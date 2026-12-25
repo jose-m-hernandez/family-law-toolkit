@@ -44,7 +44,8 @@ S_CONTRA = (
 S_CONTRA_CLI = (
     "python3 -m family_law_toolkit.support: error: --a-time-percent gives "
     "different percentages per child, and --same-time-sharing-arrangement is "
-    "yes: the two inputs contradict each other"
+    "yes: the two inputs contradict each other. "
+    "Run with --help to see what each flag means."
 )
 S_COUNT = (
     "a_time_percent needs one percentage per child: the number of "
@@ -52,7 +53,8 @@ S_COUNT = (
 )
 S_COUNT_CLI = (
     "python3 -m family_law_toolkit.support: error: --a-time-percent needs one "
-    "percentage per child: the number of percentages differs from --children"
+    "percentage per child: the number of percentages differs from --children. "
+    "Run with --help to see what each flag means."
 )
 S_HELP = "Repeat the flag once per child to enter a share for each child."
 
@@ -317,7 +319,8 @@ class PerChildTimeTests(unittest.TestCase):
         self.assertEqual(
             done.stderr.splitlines(),
             ["python3 -m family_law_toolkit.support: error: "
-             "--a-time-percent is not a decimal number"],
+             "--a-time-percent is not a decimal number. "
+             "Run with --help to see what each flag means."],
         )
 
     def test_cli_repeated_flag_gives_one_share_per_child(self):

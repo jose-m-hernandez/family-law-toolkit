@@ -11,7 +11,7 @@ as the report prints it (to the cent), so a person can repeat it by hand.
 import dataclasses
 from fractions import Fraction
 
-from family_law_toolkit.support.guideline import _cents, money
+from family_law_toolkit.support.amounts import money, round_to_cents
 
 HELP_REFERRAL = (
     "For help with these figures you can ask a lawyer, your court's "
@@ -55,7 +55,7 @@ class AdditionalSupport:
 def _split_cents(total_cents, a_exact):
     """Parent A's exact dollars rounded half up to cents; Parent B's cents are
     the rest of the total (spec 4.3, A2)."""
-    a_cents = _cents(a_exact)
+    a_cents = round_to_cents(a_exact)
     return a_cents, total_cents - a_cents
 
 
@@ -84,7 +84,7 @@ def _end(result, label, support_cents, a_adjusted, b_adjusted, total_cents, rang
     a_cents, b_cents = _split_cents(
         total_cents, Fraction(total_cents, 100) * a_reduced / total_figure
     )
-    a_hundredths = _cents(a_reduced / total_figure * 100)
+    a_hundredths = round_to_cents(a_reduced / total_figure * 100)
     return SplitEnd(
         label=label,
         support_cents=support_cents,
@@ -120,9 +120,9 @@ def compute_additional(
             ends=(),
         )
     ranged = result.lia.applies
-    ends = [("top", _cents(result.support))]
+    ends = [("top", round_to_cents(result.support))]
     if ranged:
-        ends.append(("bottom", _cents(result.lia.range_low)))
+        ends.append(("bottom", round_to_cents(result.lia.range_low)))
     built = tuple(
         _end(result, label, cents, a_adjusted, b_adjusted, total_cents, ranged)
         for label, cents in ends
