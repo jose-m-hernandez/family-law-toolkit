@@ -22,6 +22,13 @@ Version 0.2.0. There are six tools:
 
 Needs Python 3.9 or later, or Node.js 22 or later for the two JavaScript tools, and nothing else to install. Only the optional PDF tools need more, and [their section](#pdf-tools-optional) says what.
 
+Get the files first. With git:
+
+    git clone https://github.com/jose-m-hernandez/family-law-toolkit.git
+    cd family-law-toolkit
+
+Without git, open <https://github.com/jose-m-hernandez/family-law-toolkit>, choose **Code**, then **Download ZIP**, unpack it, and open a terminal in the folder it makes. There is nothing to build.
+
 Run every command on this page from the repository root, the folder that contains `family_law_toolkit/`. The Python tools start with `python3`, the JavaScript ones with `node`. Add `--help` to any of them to see what each flag means.
 
 Every name, date and amount on this page is invented.
