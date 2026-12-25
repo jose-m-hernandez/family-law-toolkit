@@ -131,17 +131,12 @@ class CliErrorMappingTests(unittest.TestCase):
             base_flags(children=["2", "2"], b_ndi=["1", "2"]),
             "--b-ndi was given more than once. Give it once, with the value you mean")
 
-    def test_refusals_that_argv_cannot_reach_name_the_flag_too(self):
-        with self.assertRaises(InputError) as maybe:
-            compute("6000.00", "2000.00", "35", 2, "21.00", same_time_sharing_arrangement="maybe")
+    def test_a_refusal_that_argv_cannot_reach_names_the_flag_too(self):
         with self.assertRaises(InputError) as not_string:
             compute(6000, "2000.00", "35", 2, "21.00")
-        for error, text in (
-            (maybe.exception, "--same-time-sharing-arrangement must be yes or no"),
-            (not_string.exception, "--a-ndi must be a decimal string. Pass it as text, such as '9500.00'"),
-        ):
-            with self.subTest(text=text):
-                self.assert_one_error_line(base_flags(), text, error)
+        self.assert_one_error_line(
+            base_flags(), "--a-ndi must be a decimal string. Pass it as text, such as '9500.00'",
+            not_string.exception)
 
     def test_an_ordinary_word_that_matches_a_parameter_name_is_not_rewritten(self):
         self.assert_one_error_line(
@@ -187,6 +182,40 @@ class CliErrorMappingTests(unittest.TestCase):
         code, out, err = run_main(base_flags() + ["--zzz", "4321.09"])
         self.assertEqual((code, out), (2, ""))
         self.assertIn("error: --zzz is not a flag of this command" + POINTER, err)
+
+    def test_a_yes_or_no_that_is_neither_is_not_repeated(self):
+        for value in ("9500.00", "maybe", ""):
+            with self.subTest(value=value):
+                code, out, err = run_main(base_flags(same_time_sharing_arrangement=value))
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn(
+                    "error: --same-time-sharing-arrangement must be yes or no. Write yes if all the "
+                    "children share one time-sharing arrangement, or no if they do not" + POINTER, err)
+                self.assertEqual(err.count("\n"), 1)
+                if value:
+                    self.assertNotIn(value, err)
+
+    def test_no_flag_repeats_the_value_it_refuses(self):
+        for flag in sorted(cli_main._FLAG_FOR_NAME.values()):
+            for given in ([flag, "x4321.09"], [flag + "=x4321.09"]):
+                with self.subTest(given=given):
+                    argv = base_flags()
+                    if flag in argv:
+                        at = argv.index(flag)
+                        del argv[at:at + 2]
+                    code, out, err = run_main(argv + given)
+                    self.assertEqual((code, out), (2, ""))
+                    self.assertIn("error: %s " % flag, err)
+                    self.assertNotIn("4321", err)
+
+    def test_an_amount_run_into_a_flag_is_not_repeated(self):
+        for typed in ("--a-ndi4321.09", "--a-ndi-4321.09", "--4321.09", "--childcare monthly 4321.09",
+                      "--a-ndi:4321.09=1", "--"):
+            with self.subTest(typed=typed):
+                code, out, err = run_main(base_flags() + [typed])
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("is not a flag of this command. Put a space between a flag and its value" + POINTER, err)
+                self.assertNotIn("4321", err)
 
     def test_an_amount_split_by_a_space_is_refused_and_not_repeated(self):
         argv = base_flags()

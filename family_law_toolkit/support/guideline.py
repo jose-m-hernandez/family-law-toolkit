@@ -116,7 +116,10 @@ def _parse_same_time_sharing(name, value):
     if value is None:
         return None
     if not isinstance(value, str) or value not in SAME_TIME_SHARING_CHOICES:
-        raise InputError("{%s} must be yes or no" % name, name)
+        raise InputError(
+            "{%s} must be yes or no" % name, name,
+            hint="Write yes if all the children share one time-sharing arrangement, or no if they do not.",
+        )
     return value
 
 

@@ -353,7 +353,7 @@ A command that cannot go ahead prints what is wrong and what to do next on stand
 | 1 | | The files differ | It could not run | |
 | 2 | It could not run | It could not run | | It could not run: see each tool's README for 2 to 5 |
 
-- **A message never shows an income, a cost or the text of a file.** There is one exception: when a cost cannot be divided, the calculator prints the two figures it reached. The compare command and the PDF tools do name your files.
+- **The calculator never shows an income or a cost in a message,** with one exception: when a cost cannot be divided, it prints the two figures it reached. The other tools do repeat what you typed when they cannot use it, such as a path, a page number or a weekday. No message of the compare command or md-table-pdf repeats the text of a file.
 - **"internal error"** means a fault in the toolkit, not in what you typed. To see where it stopped, run the command again with a variable set in front of it:
 
       FAMILY_LAW_TOOLKIT_DEBUG=1 python3 -m family_law_toolkit.compare --old draft-1.txt --new draft-2.txt

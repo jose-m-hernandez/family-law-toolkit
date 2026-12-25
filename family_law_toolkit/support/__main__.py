@@ -23,6 +23,7 @@ from family_law_toolkit.support.report import render_report
 
 _PROG = "python3 -m family_law_toolkit.support"
 _UNFINISHED = "no report was printed"
+_FLAG_SHAPE = re.compile(r"--[A-Za-z]+(?:-[A-Za-z]+)*\Z")
 
 # Each input's name in compute() and compute_additional(), and the flag that gives it.
 _FLAG_FOR_NAME = {
@@ -152,8 +153,7 @@ def _build_parser():
             flag,
             dest=name,
             action="append",
-            required=name in _REQUIRED,
-            choices=["yes", "no"] if name == "same_time_sharing_arrangement" else None,
+            required=name in _REQUIRED,  # no `choices`: the parser would repeat the value it refused
         )
     return parser
 
@@ -187,6 +187,10 @@ def _parse(arguments):
     for item in arguments:
         flag = item.split("=", 1)[0]
         if flag.startswith("--") and flag not in _FLAG_FOR_NAME.values():
+            if not _FLAG_SHAPE.match(flag):  # a value run into the flag, such as --a-ndi9500
+                raise console.UsageError(
+                    "An argument that starts with -- is not a flag of this command. Put a space "
+                    "between a flag and its value")
             near = difflib.get_close_matches(flag, _FLAG_FOR_NAME.values(), n=1)
             raise console.UsageError("%s is not a flag of this command%s" % (
                 flag, ". Did you mean %s?" % near[0] if near else ""))

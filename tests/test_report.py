@@ -974,8 +974,8 @@ class AllocationReportTests(unittest.TestCase):
         self.assertEqual(done.stdout, "")
         self.assertEqual(len(done.stderr.strip().splitlines()), 1)
         self.assertIn(
-            "python3 -m family_law_toolkit.support: error: argument "
-            "--same-time-sharing-arrangement: invalid choice: 'maybe'",
+            "python3 -m family_law_toolkit.support: error: "
+            "--same-time-sharing-arrangement must be yes or no. ",
             done.stderr,
         )
         done = run_cli(*cli_args(case), FLAG)
@@ -1144,7 +1144,8 @@ class AllocationReportTests(unittest.TestCase):
         for name, action in options.items():
             if name == FLAG:
                 self.assertFalse(action.required)
-                self.assertEqual(list(action.choices), ["yes", "no"])
+                # compute() checks yes or no; the parser would repeat what it refused.
+                self.assertIsNone(action.choices)
             elif name in optional:
                 self.assertFalse(action.required, name)
             else:

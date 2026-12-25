@@ -9,7 +9,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Every tool says what was wrong, which flag, file or line it was, and what to do next. With `FAMILY_LAW_TOOLKIT_DEBUG=1` in the environment, a failure also prints where in the code it happened; those lines never hold what you typed. See `docs/decisions/2026-12-25-every-tool-explains-a-failure-the-same-way.md`.
-- `support` names a flag it does not know and the nearest one it does, such as `--a-ndi` for `--a-nid`. It no longer prints the value beside an unknown flag.
+- `support` names a flag it does not know and the nearest one it does, such as `--a-ndi` for `--a-nid`. It no longer prints a value it refused, whether that stood beside an unknown flag, ran into a flag, or followed `--same-time-sharing-arrangement`.
 - `support` says how to write a number it refused: take out the comma, the dollar sign or the percent sign, use fewer decimals, and so on. It never repeats the number.
 - md-table-pdf runs on Linux as well as macOS: it draws with Liberation Sans where Arial is missing, and `MD_TABLE_PDF_FONT` can name another font.
 - page-render finds poppler in both of Homebrew's folders and on the PATH. When a poppler program is missing, the message says how to install it.

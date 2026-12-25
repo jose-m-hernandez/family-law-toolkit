@@ -47,7 +47,9 @@ The exit statuses each tool already documented are unchanged.
   cost cannot be divided. `docs/specs/add-ons.md` (3.3, row 7) asks for them,
   because the person cannot check that refusal without them.
 - The commands that read files print each path as it was typed. A person has to
-  see which file is meant.
+  see which file is meant. They also repeat an argument they cannot use, such as
+  a page number, a font size or a word that belongs to no flag. None of their
+  flags takes an income or a cost.
 - The fifth-week counter and the week calendar quote what was typed. They take
   only weekdays, years and months.
 
