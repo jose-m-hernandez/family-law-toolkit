@@ -8,6 +8,7 @@ family_law_toolkit/console.py holds the error and debug rules every tool follows
 """
 
 import os
+import shutil
 import sys
 
 PDF_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -17,7 +18,9 @@ if _ROOT not in sys.path:
 
 from family_law_toolkit import console  # noqa: E402
 
-HOMEBREW_BIN = "/opt/homebrew/bin"  # Homebrew on an Apple-silicon Mac
+# Where Homebrew puts poppler: on an Apple-silicon Mac, then on an Intel one. They come before the
+# PATH, so a Mac that worked before uses the same programs as before.
+HOMEBREW_BINS = ("/opt/homebrew/bin", "/usr/local/bin")
 
 
 class ToolError(Exception):
@@ -35,11 +38,28 @@ def poppler_variable(program):
 
 
 def find_poppler(program):
-    """The path of a poppler program (pdftoppm, pdfinfo or pdftotext), or a ToolError, status 2."""
-    path = os.environ.get(poppler_variable(program), os.path.join(HOMEBREW_BIN, program))
-    if os.path.isfile(path) and os.access(path, os.X_OK):
-        return path
-    raise ToolError(2, "%s not found at %s" % (program, path))
+    """The path of a poppler program (pdftoppm, pdfinfo or pdftotext), or a ToolError, status 2.
+
+    The environment variable wins, and is an error when it names nothing that can run. Then come
+    Homebrew's two folders, then the PATH.
+    """
+    variable = poppler_variable(program)
+    chosen = os.environ.get(variable)
+    if chosen:
+        if os.path.isfile(chosen) and os.access(chosen, os.X_OK):
+            return chosen
+        raise ToolError(2, "%s is set to %s, which is not a program that can run. Correct it or unset it"
+                        % (variable, chosen))
+    for folder in HOMEBREW_BINS:
+        path = os.path.join(folder, program)
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    found = shutil.which(program)
+    if found:
+        return found
+    raise ToolError(2, "%s, one of the poppler programs, was not found in %s or on the PATH. Install "
+                    "poppler (macOS: brew install poppler; Debian or Ubuntu: apt install poppler-utils), "
+                    "or set %s to its full path" % (program, " or ".join(HOMEBREW_BINS), variable))
 
 
 def run_tool(program, run, unfinished):

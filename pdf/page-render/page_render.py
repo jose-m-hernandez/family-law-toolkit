@@ -130,8 +130,6 @@ def read_pdf(path):
         from pypdf import PdfReader
     except ImportError:
         raise Fail(2, "pypdf is not installed")
-    if not os.path.isfile(path):
-        raise Fail(2, "input not found: %s" % path)
     if not console.debug_on():  # pypdf logs what it repairs; what matters here is checked below
         logging.getLogger("pypdf").setLevel(logging.CRITICAL)
     try:
@@ -448,8 +446,10 @@ def run(args):
     images, the manifest and the contact sheet into OUTDIR together."""
     if not 72 <= args.dpi <= 600:
         raise Fail(2, "--dpi must be 72-600, got %d" % args.dpi)
-    pdftoppm = find_poppler("pdftoppm")
     pdf = os.path.abspath(args.input)
+    if not os.path.isfile(pdf):  # before poppler is looked for, so that a typing slip is what is reported
+        raise Fail(2, "input not found: %s. Check the path" % pdf)
+    pdftoppm = find_poppler("pdftoppm")
     reader, total = read_pdf(pdf)
     pages = parse_pages(args.pages, total)
     check_userunit(reader, pages)
