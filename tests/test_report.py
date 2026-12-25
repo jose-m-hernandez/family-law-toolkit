@@ -331,12 +331,12 @@ class ReportTests(unittest.TestCase):
                 self.assertEqual(done.stdout, "")
                 lines = done.stderr.splitlines()
                 self.assertEqual(len(lines), 1, done.stderr)
-                self.assertEqual(
-                    lines[0],
-                    prefix + flag + " " + rest + ". Run with --help to see what each flag means.",
-                )
+                # what is wrong, then what to do next, then the pointer to --help
+                self.assertTrue(lines[0].startswith(prefix + flag + " " + rest + ". "), lines[0])
+                self.assertTrue(lines[0].endswith(". Run with --help to see what each flag means."))
                 self.assertNotIn("_", lines[0][len(prefix):])
-                self.assertNotIn(value, lines[0][len(prefix):])
+                if len(value) > 1:  # a lone 0 is also in the hint's invented figure
+                    self.assertNotIn(value, lines[0][len(prefix):])
 
     def test_cli_help_prints_help_and_exits_0(self):
         outputs = []

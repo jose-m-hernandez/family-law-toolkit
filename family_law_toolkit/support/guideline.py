@@ -104,7 +104,10 @@ def _parse_children(name, value):
     if isinstance(value, bool) or not isinstance(value, int):
         raise InputError("{%s} must be a whole number" % name, name)
     if value not in MULTIPLIERS:
-        raise InputError("{%s} must be between 1 and 10" % name, name)
+        raise InputError(
+            "{%s} must be between 1 and 10" % name, name,
+            hint="Write how many children the support is for, such as 3.",
+        )
     return value
 
 
@@ -183,6 +186,7 @@ def compute(
                 "{a_time_percent} needs one percentage per child: the number of "
                 "percentages differs from {children}",
                 "a_time_percent", "children",
+                hint="Give one percentage for all the children, or one for each.",
             )
         if arrangement == "yes" and _shares_differ(by_child):
             raise InputError(
@@ -190,6 +194,7 @@ def compute(
                 "{same_time_sharing_arrangement} is yes: the two inputs "
                 "contradict each other",
                 "a_time_percent", "same_time_sharing_arrangement",
+                hint="Leave {same_time_sharing_arrangement} out, or give every child the same percentage.",
             )
         # The exact mean of Parent A's shares, never rounded (reading R13).
         a_time = sum(by_child, Fraction(0)) / len(by_child)

@@ -22,60 +22,78 @@ class InputError(ValueError):
     """An input that cannot be used. It names parameters, never the value that was given.
 
     `template` holds each parameter as a {field}. str(error) fills in the Python names (a_ndi), for
-    a caller of compute(); worded() fills in other names, such as the flags a person typed.
+    a caller of compute(); worded() fills in other names, such as the flags a person typed. `hint`
+    is what to do next, as a whole sentence with the same {fields}, or None.
     """
 
-    def __init__(self, template, *names):
+    def __init__(self, template, *names, hint=None):
         ValueError.__init__(self, template.format(**{name: name for name in names}))
         self.template = template
         self.names = names
+        self.hint = hint
 
     def worded(self, labels):
-        """The message with each parameter called what `labels` calls it."""
-        return self.template.format(**{name: labels.get(name, name) for name in self.names})
+        """The message, then the hint, with each parameter called what `labels` calls it."""
+        text = self.template if self.hint is None else self.template + ". " + self.hint
+        return text.format(**{name: labels.get(name, name) for name in self.names})
 
 
-def _refuse(name, problem):
-    """An InputError about one parameter, saying what is wrong with it."""
-    return InputError("{%s} %s" % (name, problem), name)
+def _refuse(name, problem, hint=None):
+    """An InputError about one parameter: what is wrong with it, and what to do."""
+    return InputError("{%s} %s" % (name, problem), name, hint=hint)
 
 
-def _parse_plain(name, value):
-    """A plain number as an exact Fraction."""
+def _not_a_number_hint(text, example):
+    """What to do about a value that is not a plain number, without repeating the value."""
+    if not text:
+        return "It is empty. Write a plain number, such as %s." % example
+    if "," in text:
+        return "It has a comma. Write it without one, such as %s." % example
+    if "$" in text:
+        return "It has a dollar sign. Write the number alone, such as %s." % example
+    if "%" in text:
+        return "It has a percent sign. Write the number alone, such as %s." % example
+    return "Use only the digits 0 to 9 and one point, such as %s." % example
+
+
+def _parse_plain(name, value, example):
+    """A plain number as an exact Fraction; `example` is an invented value for the hint."""
     if not isinstance(value, str):
-        raise _refuse(name, "must be a decimal string")
+        raise _refuse(name, "must be a decimal string", "Pass it as text, such as '%s'." % example)
     text = value.strip()
     if not _PLAIN_NUMBER.match(text):
-        raise _refuse(name, "is not a decimal number")
+        raise _refuse(name, "is not a decimal number", _not_a_number_hint(text, example))
     whole, _, decimals = text.lstrip("+-").partition(".")
     if len(decimals) > MAX_DECIMALS:
-        raise _refuse(name, "has more than %d decimals" % MAX_DECIMALS)
+        raise _refuse(name, "has more than %d decimals" % MAX_DECIMALS,
+                      "Round it to two decimals first, such as %s." % example)
     if len(whole.lstrip("0")) > MAX_WHOLE_DIGITS:
-        raise _refuse(name, "is too large")
+        raise _refuse(name, "is too large", "Check it for extra digits.")
     return Fraction(text)
 
 
 def parse_amount(name, value):
     """Dollars, 0 or more."""
-    number = _parse_plain(name, value)
+    number = _parse_plain(name, value, "9500.00")
     if number < 0:
-        raise _refuse(name, "must not be negative")
+        raise _refuse(name, "must not be negative", "Write 0 or a larger amount.")
     return number
 
 
 def parse_percent(name, value):
     """A percent from 0 to 100, kept as a percent (15 stays 15, not 0.15)."""
-    number = _parse_plain(name, value)
+    number = _parse_plain(name, value, "15")
     if number < 0 or number > 100:
-        raise _refuse(name, "must be between 0 and 100")
+        raise _refuse(name, "must be between 0 and 100",
+                      "Write Parent A's share, such as 15 for 15 percent.")
     return number
 
 
 def parse_wage(name, value):
     """An hourly wage, more than 0: the low-income test divides by it."""
-    number = _parse_plain(name, value)
+    number = _parse_plain(name, value, "21.00")
     if number <= 0:
-        raise _refuse(name, "must be greater than zero")
+        raise _refuse(name, "must be greater than zero", "Write the dollars per hour, such as 21.00.")
     return number
 
 

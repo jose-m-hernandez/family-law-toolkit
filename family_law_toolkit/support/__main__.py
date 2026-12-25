@@ -203,7 +203,8 @@ def _whole_number(name, text):
     """A count typed on the command line. int() alone would also take 1_0 for 10."""
     text = text.strip()
     if not re.match(r"[0-9]+\Z", text) or len(text) > 9:
-        raise InputError("{%s} must be a whole number" % name, name)
+        raise InputError("{%s} must be a whole number" % name, name,
+                         hint="Write how many children the support is for, such as 3.")
     return int(text)
 
 

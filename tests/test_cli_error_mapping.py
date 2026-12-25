@@ -18,6 +18,8 @@ from family_law_toolkit.support.guideline import compute
 
 PREFIX = "python3 -m family_law_toolkit.support: error: "
 POINTER = ". Run with --help to see what each flag means."
+PERCENT = "Write Parent A's share, such as 15 for 15 percent"
+COUNT = "Write how many children the support is for, such as 3"
 
 
 def base_flags(**overrides):
@@ -60,33 +62,56 @@ class CliErrorMappingTests(unittest.TestCase):
 
     def test_every_refusal_of_a_guideline_input_is_pinned(self):
         rows = [
-            (base_flags(a_ndi="1,000"), "--a-ndi is not a decimal number"),
-            (base_flags(a_ndi="NaN"), "--a-ndi is not a decimal number"),
-            (base_flags(a_ndi="4000.001"), "--a-ndi has more than 2 decimals"),
-            (base_flags(a_ndi="1" + "0" * 16), "--a-ndi is too large"),
-            (base_flags(b_ndi="-0.01"), "--b-ndi must not be negative"),
-            (base_flags(a_time_percent="100.01"), "--a-time-percent must be between 0 and 100"),
-            (base_flags(children="two"), "--children must be a whole number"),
-            (base_flags(children="11"), "--children must be between 1 and 10"),
-            (base_flags(minimum_wage_hourly="0"), "--minimum-wage-hourly must be greater than zero"),
+            (base_flags(a_ndi="1,000"), "--a-ndi is not a decimal number. It has a comma. Write it "
+             "without one, such as 9500.00"),
+            (base_flags(a_ndi="NaN"), "--a-ndi is not a decimal number. Use only the digits 0 to 9 and "
+             "one point, such as 9500.00"),
+            (base_flags(a_ndi="4000.001"), "--a-ndi has more than 2 decimals. Round it to two "
+             "decimals first, such as 9500.00"),
+            (base_flags(a_ndi="1" + "0" * 16), "--a-ndi is too large. Check it for extra digits"),
+            (base_flags(b_ndi="-0.01"), "--b-ndi must not be negative. Write 0 or a larger amount"),
+            (base_flags(a_time_percent="100.01"), "--a-time-percent must be between 0 and 100. " + PERCENT),
+            (base_flags(children="two"), "--children must be a whole number. " + COUNT),
+            (base_flags(children="11"), "--children must be between 1 and 10. " + COUNT),
+            (base_flags(minimum_wage_hourly="0"), "--minimum-wage-hourly must be greater than "
+             "zero. Write the dollars per hour, such as 21.00"),
             (
                 base_flags(a_time_percent=["30", "100.01"]),
-                "--a-time-percent must be between 0 and 100",
+                "--a-time-percent must be between 0 and 100. " + PERCENT,
             ),
             (
                 base_flags(a_time_percent=["30", "40"]) + ["--same-time-sharing-arrangement", "yes"],
                 "--a-time-percent gives different percentages per child, and "
-                "--same-time-sharing-arrangement is yes: the two inputs contradict each other",
+                "--same-time-sharing-arrangement is yes: the two inputs contradict each other. "
+                "Leave --same-time-sharing-arrangement out, or give every child the same percentage",
             ),
             (
                 base_flags(a_time_percent=["30", "40", "50"]),
                 "--a-time-percent needs one percentage per child: the number of "
-                "percentages differs from --children",
+                "percentages differs from --children. Give one percentage for all the children, "
+                "or one for each",
             ),
         ]
         for argv, text in rows:
             with self.subTest(text=text):
                 self.assert_one_error_line(argv, text)
+
+    def test_a_number_written_another_way_is_told_what_to_drop(self):
+        for value, hint in (
+            ("9,500.00", "It has a comma. Write it without one, such as 9500.00"),
+            ("$9500", "It has a dollar sign. Write the number alone, such as 9500.00"),
+            ("15%", "It has a percent sign. Write the number alone, such as 9500.00"),
+            ("", "It is empty. Write a plain number, such as 9500.00"),
+            ("9.500,00", "It has a comma. Write it without one, such as 9500.00"),
+            ("about 9500", "Use only the digits 0 to 9 and one point, such as 9500.00"),
+        ):
+            with self.subTest(value=value):
+                self.assert_one_error_line(
+                    base_flags(a_ndi=value), "--a-ndi is not a decimal number. " + hint)
+        self.assert_one_error_line(
+            base_flags(a_time_percent="15%"),
+            "--a-time-percent is not a decimal number. It has a percent sign. Write the number "
+            "alone, such as 15")
 
     def test_refusals_that_argv_cannot_reach_name_the_flag_too(self):
         with self.assertRaises(InputError) as maybe:
@@ -95,7 +120,7 @@ class CliErrorMappingTests(unittest.TestCase):
             compute(6000, "2000.00", "35", 2, "21.00")
         for error, text in (
             (maybe.exception, "--same-time-sharing-arrangement must be yes or no"),
-            (not_string.exception, "--a-ndi must be a decimal string"),
+            (not_string.exception, "--a-ndi must be a decimal string. Pass it as text, such as '9500.00'"),
         ):
             with self.subTest(text=text):
                 self.assert_one_error_line(base_flags(), text, error)
