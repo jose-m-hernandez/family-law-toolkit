@@ -10,6 +10,11 @@ The scan, `ci/barred_strings.py`, checks every version of every file reachable f
 
 ## Try it
 
+Two things must be true first, or the scan exits 2 and says why:
+
+- **You are on a branch.** The scan checks the branch name too. If you checked out a commit or a tag, make a branch: `git switch -c try-scan`.
+- **You have the full history.** A shallow clone is refused. To complete one, run `git fetch --unshallow`.
+
 To try the scan with an invented list, run this from the repository root. The entries are generated at run time, so nothing in the repository can contain them:
 
     n=$(date +%s)
