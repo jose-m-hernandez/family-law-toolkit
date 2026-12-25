@@ -248,7 +248,7 @@ Known limits: a moved paragraph, or the paragraphs it moved past, shows twice; w
 
 ## 9. Test plan
 
-Invented fixtures only: short texts about Parent A and Parent B, written inside the tests or under `tests/fixtures/compare/`, with no real names, places, case numbers or events. Each row is a test; every row from T2 to T18 and from T29 to T35 also expects exit 1, as do T19's text cases, while T19's argument cases expect exit 2.
+Invented fixtures only: short texts about Parent A and Parent B, written in `tests/compare_support.py` or inside the tests, with no real names, places, case numbers or events. Each row is a test; every row from T2 to T18 and from T29 to T35 also expects exit 1, as do T19's text cases, while T19's argument cases expect exit 2.
 - T1 identical bytes: exit 0, the identical result line, no Differences section.
 - T2 one word differs: one Differs entry with its line numbers and context.
 - T3 a paragraph only in new, first and in the middle; T4 only in old, likewise; T5 two paragraphs against three, showing `(paragraph break)` with its line number: fixtures end alike, and no Spacing or File entry appears in any of them.
