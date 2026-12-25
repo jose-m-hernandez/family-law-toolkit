@@ -7,7 +7,6 @@ const {
   getFifthOccurrenceDate,
   computeMonthsWithFifth,
   listFifthOccurrenceDates,
-  tallyFifthWeeks,
   median,
 } = require('../nth-week');
 const { formatDate, weekdayNames, nameToOrdinal } = require('../utils/date');
@@ -51,9 +50,10 @@ describe('nth-week helpers', () => {
     ]);
   });
 
-  test('tallyFifthWeeks sums across range', () => {
-    const total = tallyFifthWeeks(2031, 2033, 2, { verboseDates: false, perYear: false });
+  test('computeMonthsWithFifth sums across a range', () => {
+    const { total, perYear } = computeMonthsWithFifth(2031, 2033, 2);
     assert.strictEqual(total, 12); // 4 per year for Tuesdays in 2031-2033
+    assert.deepStrictEqual(perYear, { 2031: 4, 2032: 4, 2033: 4 });
   });
 });
 

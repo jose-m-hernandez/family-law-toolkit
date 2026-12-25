@@ -1,68 +1,57 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Jose Miguel Hernandez
 /**
- * Week Calendar (the weeks of one month, numbered from the first week that contains the anchor weekday)
+ * Week calendar: the weeks of one month, numbered from the first week that contains a chosen
+ * weekday, so that "the second week" or "weeks 1 and 3" can be read off as dates.
  *
- * Purpose
- * - List the numbered weeks of one month, with each week's dates, so that "the second week" or
- *   "weeks 1 and 3" can be read off as dates once the anchor weekday is chosen.
+ *   node js/week-calendar.js 2031 4 --anchor Thursday --day Monday,Saturday --grid
  *
  * Definition
- * - Every week runs Sunday to Saturday.
- * - Week 1 is the week that contains the month's first anchor weekday (for example, the first
- *   Thursday); week N is the week that contains the month's N-th anchor weekday.
- * - A month has as many numbered weeks as it has of the anchor weekday: 4 or 5. This matches the
- *   "fifth week" of js/nth-week.js.
+ * - Every week runs Sunday to Saturday. Week N holds the month's N-th anchor weekday, so a month has
+ *   4 or 5 numbered weeks, and week 5 exists exactly when js/nth-week.js finds a fifth one.
  * - Week 1 can start in the month before, and the last week can end in the month after. Days of
  *   the month before week 1 or after the last week belong to no numbered week; they are listed.
  *
- * Input rules (a run that breaks one prints a message and the usage to stderr, prints nothing to
- * stdout, and exits 1)
- * - The year is a whole number from 1583 to 9999 and the month a whole number from 1 (January)
- *   to 12 (December). All dates use today's Gregorian calendar rules, also for years before a
- *   country adopted it (the proleptic Gregorian calendar).
- * - --anchor is required and takes one weekday name, full or short, in any case.
- * - --day takes weekday names, comma-separated; a weekday given twice is printed once, and the
- *   weekdays print Sunday first whatever order they were given in.
- * - Spaces around a value or a list item are ignored; a tab or line break is an error.
- * - Every flag is given once; --anchor and --day need a value. An unknown flag or a stray word is
- *   an error.
- * - Dates are calendar dates, printed the same in every time zone.
+ * Input rules (a run that breaks one prints a message and the usage to standard error, prints
+ * nothing to standard output, and exits 1)
+ * - The year (1583 to 9999), then the month (1 to 12); flags may come before or after them.
+ * - --anchor, required: one weekday name, full or short, in any case.
+ * - --day: weekday names, comma-separated, printed once each, Sunday first. --grid adds the grid.
+ * - Every flag is given once. Spaces around a value are ignored; a tab or line break is an error.
  *
- * CLI
- * - <year> <month>        The month to list, in that order (flags may come before or after them)
- * - --anchor <weekday>    The weekday that week 1 must contain. Required. Example: --anchor Thursday
- * - --day <weekdays>      Also print the date of each of these weekdays in every week
- * - --grid                Also print the month as a grid, one row per week
- * - -h, --help            Show usage help
+ * Dates are calendar dates in UTC arithmetic, so they print the same in every time zone, and use
+ * today's Gregorian rules for every year (the proleptic Gregorian calendar).
  *
- * Usage Examples
- *   node js/week-calendar.js 2031 4 --anchor Thursday
- *   node js/week-calendar.js 2031 4 --anchor Thursday --day Monday,Saturday
- *   node js/week-calendar.js 2031 4 --anchor Thursday --grid
+ * weeksOfMonth() computes, parseArgs() reads the command line, formatReport() builds the text, and
+ * utils/cli.js runs it.
  */
 
 const {
   weekdayNames,
   monthNames,
-  nameToOrdinal,
   daysInMonth,
   getNthOccurrenceDate,
   addDays,
   formatDayLong,
 } = require('./utils/date');
-
-const LABEL = 'Educational; not legal advice; not certified for court filing; consult counsel.';
-
-const MIN_YEAR = 1583;
-const MAX_YEAR = 9999;
+const {
+  LABEL,
+  MIN_YEAR,
+  MAX_YEAR,
+  trimSpaces,
+  parseYear,
+  weekdayOrdinal,
+  parseList,
+  quoteAll,
+  runCli,
+} = require('./utils/cli');
 
 const NAME = 'week-calendar';
 const MISSING_YEAR_MONTH = `${NAME}: the year and the month are required, in that order; for example, 2031 4 for April 2031.`;
 const MISSING_ANCHOR = `${NAME}: the anchor weekday is required; give --anchor <name> (for example, --anchor Thursday).`;
 
 /**
- * CLI usage help text. Ends in one line break.
+ * The usage text, for --help and after a refusal. Ends in one line break.
  * @returns {string}
  */
 function helpText() {
@@ -85,25 +74,6 @@ Options:
 Spaces around a value or a list item are ignored; a tab or line break is an error.
 Each flag is given once. Dates are calendar dates, the same in every time zone.
 `;
-}
-
-/**
- * Remove plain spaces from both ends. Tabs and line breaks are kept, so they fail the checks.
- * @param {string} text
- * @returns {string}
- */
-function trimSpaces(text) {
-  return text.replace(/^ +| +$/g, '');
-}
-
-/**
- * Look a weekday name up in nameToOrdinal (own keys only).
- * @param {string} item
- * @returns {number | undefined} The ordinal 0 (Sunday) to 6, or undefined when not a name.
- */
-function weekdayOrdinal(item) {
-  const key = trimSpaces(item).toLowerCase();
-  return Object.hasOwn(nameToOrdinal, key) ? nameToOrdinal[key] : undefined;
 }
 
 /**
@@ -153,9 +123,8 @@ function parseArgs(args) {
   }
   if (words.length < 2) return { error: MISSING_YEAR_MONTH };
 
-  const yearText = trimSpaces(words[0]);
-  const year = /^[0-9]{4}$/.test(yearText) ? Number(yearText) : NaN;
-  if (!(year >= MIN_YEAR && year <= MAX_YEAR)) {
+  const year = parseYear(words[0]);
+  if (year === undefined) {
     return {
       error: `${NAME}: the year must be a whole year from ${MIN_YEAR} to ${MAX_YEAR} (Gregorian calendar); got ${JSON.stringify(words[0])}.`,
     };
@@ -176,20 +145,15 @@ function parseArgs(args) {
     };
   }
 
-  const days = [];
+  let days = [];
   if (Object.hasOwn(given, '--day')) {
-    const bad = [];
-    for (const item of given['--day'].split(',')) {
-      const ordinal = weekdayOrdinal(item);
-      if (ordinal === undefined) bad.push(item);
-      else if (!days.includes(ordinal)) days.push(ordinal);
-    }
+    const { values, bad } = parseList(given['--day'], weekdayOrdinal);
     if (bad.length > 0) {
       return {
-        error: `${NAME}: unknown weekday name ${bad.map((b) => JSON.stringify(b)).join(', ')} in --day ${JSON.stringify(given['--day'])}; use names like Monday or Mon.`,
+        error: `${NAME}: unknown weekday name ${quoteAll(bad)} in --day ${JSON.stringify(given['--day'])}; use names like Monday or Mon.`,
       };
     }
-    days.sort((a, b) => a - b);
+    days = values.sort((a, b) => a - b);
   }
 
   return { year, month, anchor, days, grid };
@@ -293,31 +257,8 @@ function formatReport(settings) {
   return lines.join('\n') + '\n';
 }
 
-/**
- * Run the calendar as a program. Writes the label as the first line of stderr on every run.
- */
-function runCli() {
-  process.stderr.write(LABEL + '\n');
-
-  const args = process.argv.slice(2);
-  if (args.includes('-h') || args.includes('--help')) {
-    process.stdout.write(helpText());
-    process.exitCode = 0;
-    return;
-  }
-
-  const parsed = parseArgs(args);
-  if ('error' in parsed) {
-    // A refused run keeps stdout empty: the message and the usage go to stderr
-    process.stderr.write(parsed.error + '\n' + helpText());
-    process.exitCode = 1;
-    return;
-  }
-  process.stdout.write(formatReport(parsed));
-}
-
 if (require.main === module) {
-  runCli();
+  runCli({ name: NAME, help: helpText, parse: parseArgs, report: formatReport });
 }
 
 module.exports = {
