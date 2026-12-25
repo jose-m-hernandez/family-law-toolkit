@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jose Miguel Hernandez
-"""Tests that pin the committed text of California Family Code section 4055."""
+"""The filed text of Family Code sections 4055, 4061 and 4062 is what docs/sources/README.md says.
+
+Each file's sha256 is pinned, and each .txt is rebuilt from its .xml, so neither can be edited alone.
+"""
 
 import hashlib
 import html
@@ -23,7 +26,7 @@ def sha256_of(path):
 def convert(xml_path):
     """The conversion the fetch used: closing </p> to a line break, tags removed,
     entities decoded, spaces around line breaks trimmed."""
-    t = open(str(xml_path), encoding="utf-8").read()
+    t = xml_path.read_text(encoding="utf-8")
     t = re.sub(r"</p>", "\n", t)
     t = re.sub(r"<[^>]+>", "", t)
     t = re.sub(r"[ \t]*\n[ \t]*", "\n", html.unescape(t))
