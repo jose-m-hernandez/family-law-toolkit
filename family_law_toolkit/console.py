@@ -47,7 +47,8 @@ class UsageError(CommandError):
     """A command line that cannot be read; the text gains the pointer to --help."""
 
     def __init__(self, message):
-        CommandError.__init__(self, "%s. %s" % (message.rstrip("."), HELP_POINTER))
+        end = "" if message.endswith("?") else "."
+        CommandError.__init__(self, "%s%s %s" % (message.rstrip("."), end, HELP_POINTER))
 
 
 class WriteFailure(CommandError):
@@ -163,8 +164,8 @@ def debug_lines(error):
 def report_failure(program, message, error=None, clean=str):
     """Print `program: error: message` on standard error, then the debug lines if they are on.
 
-    `clean` escapes the message before it is printed; debug lines hold only names from the code. Nothing is raised when standard error itself
-    cannot be written: the exit status still tells.
+    `clean` escapes the message before it is printed; debug lines hold only names from the code.
+    Nothing is raised when standard error itself cannot be written: the exit status still tells.
     """
     text = clean("%s: error: %s" % (program, message)) + "\n"
     if error is not None and debug_on():

@@ -128,6 +128,31 @@ class CliErrorMappingTests(unittest.TestCase):
         self.assertNotIn("6000", err)
         self.assertEqual(err.count("\n"), 1)
 
+    def test_an_unknown_flag_is_named_and_the_nearest_flag_offered(self):
+        for typed, named, meant in (
+            (["--a-nid", "4321.09"], "--a-nid", "--a-ndi"),
+            (["--childcare-montly=4321.09"], "--childcare-montly", "--childcare-monthly"),
+        ):
+            with self.subTest(typed=typed):
+                code, out, err = run_main(base_flags()[2:] + typed)
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn(
+                    "error: %s is not a flag of this command. Did you mean %s? Run with --help" % (named, meant), err)
+                self.assertNotIn("4321", err)
+
+    def test_an_unknown_flag_like_no_other_offers_nothing(self):
+        code, out, err = run_main(base_flags() + ["--zzz", "4321.09"])
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("error: --zzz is not a flag of this command" + POINTER, err)
+
+    def test_an_amount_split_by_a_space_is_refused_and_not_repeated(self):
+        argv = base_flags()
+        argv.insert(argv.index("--a-ndi") + 2, "543.21")
+        code, out, err = run_main(argv)
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("A value was given that belongs to no flag", err)
+        self.assertNotIn("543", err)
+
 
 if __name__ == "__main__":
     unittest.main()

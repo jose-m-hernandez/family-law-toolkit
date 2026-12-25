@@ -8,6 +8,7 @@ no report text: those are in guideline.py, additional.py and report.py.
 """
 
 import dataclasses
+import difflib
 import re
 import sys
 
@@ -179,6 +180,25 @@ def _single_values(args):
     return values
 
 
+def _parse(arguments):
+    """The arguments as parsed. What does not belong is refused without repeating any value.
+
+    An unknown flag is looked for first. The parser would report a misspelled --a-ndi only as
+    --a-ndi missing, and would print the amount beside an unknown flag.
+    """
+    for item in arguments:
+        flag = item.split("=", 1)[0]
+        if flag.startswith("--") and flag not in _FLAG_FOR_NAME.values():
+            near = difflib.get_close_matches(flag, _FLAG_FOR_NAME.values(), n=1)
+            raise console.UsageError("%s is not a flag of this command%s" % (
+                flag, ". Did you mean %s?" % near[0] if near else ""))
+    args, stray = _build_parser().parse_known_args(arguments)
+    if stray:
+        raise console.UsageError(
+            "A value was given that belongs to no flag. Each flag takes one value, with no space in it")
+    return args
+
+
 def _whole_number(name, text):
     """A count typed on the command line. int() alone would also take 1_0 for 10."""
     text = text.strip()
@@ -244,7 +264,7 @@ def _run(arguments):
     if console.wants_help(arguments):
         console.write("stdout", _HELP_TEXT + "\n")
         return 0
-    values = _single_values(_build_parser().parse_args(arguments))
+    values = _single_values(_parse(arguments))
     try:
         extra = _additional_values(values)
         refusal = _combination_refusal(extra)
