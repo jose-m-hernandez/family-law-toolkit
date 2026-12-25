@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jose Miguel Hernandez
+"""page-render on PDFs built at test time: the right pages, the refusals, and the cross-checks."""
 import hashlib
 import os
 import shutil
@@ -15,12 +16,14 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, ROOT)
 import fixtures  # noqa: E402
 import page_render  # noqa: E402
+from pdf_common import find_poppler  # noqa: E402
 
 TOOL = os.path.join(ROOT, "page_render.py")
 
 
 def run(*args, **env):
     e = dict(os.environ)
+    e["REAL_PDFTOPPM"] = find_poppler("pdftoppm")  # for the stand-ins in stubs/
     e.update(env)
     r = subprocess.run([sys.executable, TOOL] + list(args), stdout=subprocess.PIPE,
                        stderr=subprocess.PIPE, env=e, universal_newlines=True)
@@ -163,6 +166,7 @@ class FailureTests(Base):
         code, _, err = run(self.pdf, "--pages", "1", "-o", self.out, PAGE_RENDER_PDFTOPPM="/nonexistent/pdftoppm")
         self.assertEqual(code, 2)
 
+    @unittest.skipIf(os.geteuid() == 0, "running as root: permission bits are not enforced")
     def test_outdir_not_writable_exit_4(self):
         os.makedirs(self.out)
         os.chmod(self.out, 0o500)
@@ -380,7 +384,7 @@ class ReviewFixTests(unittest.TestCase):
 
     def test_structural_image_only_shift_exit_5(self):
         pdf = self.image_only_shift(1)
-        self.assertEqual(subprocess.run(["/opt/homebrew/bin/pdftotext", pdf, "-"], stdout=subprocess.PIPE
+        self.assertEqual(subprocess.run([find_poppler("pdftotext"), pdf, "-"], stdout=subprocess.PIPE
                                         ).stdout.strip(), b"")  # really image-only: no text anywhere
         code, _, err = run(pdf, "--pages", "all", "--dpi", "72", "-o", self.out)
         self.assertEqual(code, 5, err)
@@ -434,7 +438,7 @@ class ReviewFixTests(unittest.TestCase):
             f.write(fixtures.build_pdf([(400, 300, 0)] * 6, draw="marker"))
         from pypdf import PdfReader
         one = page_render.extract_single(PdfReader(pdf), 4, self.tmp)
-        out = subprocess.run(["/opt/homebrew/bin/pdfinfo", one], stdout=subprocess.PIPE,
+        out = subprocess.run([find_poppler("pdfinfo"), one], stdout=subprocess.PIPE,
                              universal_newlines=True).stdout
         self.assertIn("Pages:           1", out)
         # a renderer that always asks for page N+1 now has nothing to pick: it must fail, never render a wrong page

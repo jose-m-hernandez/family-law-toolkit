@@ -181,6 +181,7 @@ class TestChars(Base):
     def test_fix8_wide_chars_render(self):
         md = ("| A | B |\n|---|---|\n| non‑breaking | minus −5 |\n"
               "| 5 000 | 5 000 |\n| Zoë Ñandú | café “q” — |\n")
+        self.need_glyphs(md)
         pdf, _ = self.make(md)
         t = flat(pdf)
         self.assertIn("non‑breaking", t)
@@ -196,7 +197,8 @@ class TestChars(Base):
             for f in pg["/Resources"]["/Font"].values():
                 names.add(str(f.get_object()["/BaseFont"]))
         self.assertFalse([n for n in names if "Helvetica" in n], names)
-        self.assertTrue([n for n in names if "Arial" in n], names)
+        family = os.path.basename(m.font_files()[0]).split(".")[0].split("-")[0].replace(" ", "")
+        self.assertTrue([n for n in names if family in n.replace("MT", "")], (family, names))
 
     def test_fix8_missing_glyph_exit3_names_codepoint(self):
         for ch, cp in (("\U0001F600", "U+1F600"), ("\U0001F9D1", "U+1F9D1")):
@@ -255,6 +257,7 @@ class TestScripts(Base):
             self.assertIn(script, r.stderr)
 
     def test_other_scripts_still_render(self):
+        self.need_glyphs("\u03b1\u03b2\u03b3\u041f\u0440\u0438\u0432\u0435\u0442\u65e5\u672c")
         pdf, _ = self.make("| A | B |\n|---|---|\n| \u03b1\u03b2\u03b3 | \u041f\u0440\u0438\u0432\u0435\u0442 |\n"
                            "| \u65e5\u672c | caf\u00e9 |\n")
         t = flat(pdf)

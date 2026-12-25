@@ -47,7 +47,16 @@ jobs:
           grep -Eq '^# tests [1-9]' "${RUNNER_TEMP}/tap.txt"
 
   pdf-tests:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            system-packages: brew install poppler
+          - os: ubuntu-24.04
+            system-packages: sudo apt-get update && sudo apt-get install -y poppler-utils fonts-liberation
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,7 +64,7 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.9"
-      - run: brew install poppler
+      - run: ${{ matrix.system-packages }}
       - run: python3 -m pip install -r pdf/requirements.txt
       - run: python3 pdf/run_tests.py
 
