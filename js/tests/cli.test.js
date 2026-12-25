@@ -114,3 +114,25 @@ describe('reading values', () => {
     assert.deepStrictEqual(parseList('constructor', weekdayOrdinal), { values: [], bad: ['constructor'] });
   });
 });
+
+describe('the two tools agree', () => {
+  test('a month has a week 5 exactly when the counter finds a fifth weekday in it', () => {
+    // 400 years hold every kind of month the Gregorian calendar has.
+    const { listFifthOccurrenceDates } = require('../nth-week');
+    const { weeksOfMonth } = require('../week-calendar');
+    for (let weekday = 0; weekday < 7; weekday += 1) {
+      const { datesByYear, total } = listFifthOccurrenceDates(2000, 2399, weekday);
+      const counted = Object.values(datesByYear).flat().map((date) => date.slice(0, 7));
+      const numbered = [];
+      for (let year = 2000; year < 2400; year += 1) {
+        for (let month = 0; month < 12; month += 1) {
+          if (weeksOfMonth(year, month, weekday).length === 5) {
+            numbered.push(`${year}-${String(month + 1).padStart(2, '0')}`);
+          }
+        }
+      }
+      assert.ok(total > 0 && counted.length === total);
+      assert.deepStrictEqual(counted, numbered);
+    }
+  });
+});
