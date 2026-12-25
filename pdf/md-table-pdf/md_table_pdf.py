@@ -11,8 +11,8 @@ malformed table or a word that cannot fit stops the run and names the line. READ
 file gives the rules.
 
 Needs reportlab, pypdf and a TrueType font that is already on the computer. Python 3.9 or later.
-Exit status: 0 done; 2 usage or input; 3 malformed input; 4 output; 5 no font, a failed self-check
-or a fault in the tool.
+Exit status: 0 done; 2 usage or input; 3 malformed input; 4 output; 5 no font or package, a failed
+self-check or a fault in the tool.
 
 Reading order: parse() turns text into blocks; check_blocks() refuses what the font cannot draw;
 render() lays the blocks out, twice, so that each page can say "page x of y"; verify() reads the
@@ -28,7 +28,7 @@ import unicodedata
 from xml.sax.saxutils import escape
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pdf_common import ToolError, console, run_tool  # noqa: E402
+from pdf_common import ToolError, console, need_packages, run_tool  # noqa: E402
 
 EXIT_OK, EXIT_USAGE, EXIT_MALFORMED, EXIT_UNWRITABLE, EXIT_UNEXPECTED = 0, 2, 3, 4, 5
 
@@ -704,6 +704,7 @@ def run(args):
     if not 4 <= args.font_size <= 30:
         raise ToolError(EXIT_USAGE, "--font-size must be between 4 and 30, got %g" % args.font_size)
     if args.title:
+        need_packages(EXIT_UNEXPECTED, "reportlab", "pypdf")
         try:
             check_text(plain(args.title, args.markup), "--title")
         except ToolError as e:
@@ -724,6 +725,7 @@ def run(args):
     if not any(b[0] == "t" for b in blocks):
         raise ToolError(EXIT_USAGE, "no markdown table found in %s. A table is a header row, then a row "
                         "such as |---|---|, then its rows, with no blank line between them" % inp)
+    need_packages(EXIT_UNEXPECTED, "reportlab", "pypdf")
     check_blocks(blocks, inp, args.markup)
     outdir = os.path.dirname(out)
     if os.path.isdir(out) or not os.path.isdir(outdir) or not os.access(outdir, os.W_OK | os.X_OK):

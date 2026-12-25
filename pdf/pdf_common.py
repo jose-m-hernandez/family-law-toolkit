@@ -7,6 +7,7 @@ imports this module, and this module does the same for the repository root, wher
 family_law_toolkit/console.py holds the error and debug rules every tool follows.
 """
 
+import importlib.util
 import os
 import shutil
 import sys
@@ -30,6 +31,20 @@ class ToolError(Exception):
         Exception.__init__(self, message)
         self.code = code
         self.message = message
+
+
+def need_packages(code, *names):
+    """Stop with status `code` when a package from pdf/requirements.txt is not installed.
+
+    It names this Python, because the usual cause is a tool run with the system's python3 instead of
+    the virtual environment's.
+    """
+    missing = [name for name in names if importlib.util.find_spec(name) is None]
+    if missing:
+        raise ToolError(code, "%s not installed for this Python (%s). Run the tool with the python of the "
+                        "virtual environment you installed pdf/requirements.txt into; the README's section "
+                        "on the PDF tools shows how to make one"
+                        % (" and ".join(missing) + (" is" if len(missing) == 1 else " are"), sys.executable))
 
 
 def poppler_variable(program):

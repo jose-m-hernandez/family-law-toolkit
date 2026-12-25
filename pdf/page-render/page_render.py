@@ -31,7 +31,7 @@ import tempfile
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pdf_common import ToolError as Fail, console, find_poppler, run_tool  # noqa: E402
+from pdf_common import ToolError as Fail, console, find_poppler, need_packages, run_tool  # noqa: E402
 
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
 MANIFEST = "manifest.tsv"
@@ -126,10 +126,7 @@ def read_pdf(path):
 
     pypdf reports encryption, the page tree and a page count; poppler must agree on the count.
     """
-    try:
-        from pypdf import PdfReader
-    except ImportError:
-        raise Fail(2, "pypdf is not installed")
+    from pypdf import PdfReader
     if not console.debug_on():  # pypdf logs what it repairs; what matters here is checked below
         logging.getLogger("pypdf").setLevel(logging.CRITICAL)
     try:
@@ -449,6 +446,7 @@ def run(args):
     pdf = os.path.abspath(args.input)
     if not os.path.isfile(pdf):  # before poppler is looked for, so that a typing slip is what is reported
         raise Fail(2, "input not found: %s. Check the path" % pdf)
+    need_packages(2, "pypdf")
     pdftoppm = find_poppler("pdftoppm")
     reader, total = read_pdf(pdf)
     pages = parse_pages(args.pages, total)
