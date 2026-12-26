@@ -220,13 +220,26 @@ def spec_listed_phrases():
     return [phrase.strip() for phrase in re.split(r"[,;] ", line.rstrip("."))]
 
 
+# What section 7 tells the person to do next, for each reason a file cannot be read.
+NEXT_STEP = {
+    "no such file": ". Check the spelling; a path is read from the folder the command runs in.",
+    "permission denied": ". Allow your account to read it, or use a copy you can open.",
+    "it could not be read": " (%s). Copy it to another place and compare the copy.",
+}
+
+
+def read_failure(reason):
+    """A whole section 7 row 2 reason: what is wrong, then what to do next."""
+    return reason + NEXT_STEP[reason]
+
+
 def reason_for_errno(number):
     """The reason section 7 (as built) gives for the error number of a failed stat or open."""
     if number in (errno.ENOENT, errno.ENOTDIR):
-        return "no such file"
+        return read_failure("no such file")
     if number in (errno.EACCES, errno.EPERM):
-        return "permission denied"
-    return "it could not be read"
+        return read_failure("permission denied")
+    return read_failure("it could not be read") % errno.errorcode[number]
 
 
 def render(old, new, old_path="old.txt", new_path="new.txt"):

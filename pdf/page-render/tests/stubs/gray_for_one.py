@@ -8,4 +8,5 @@ import sys
 args = sys.argv[1:]
 if "one-" in " ".join(args):
     args = ["-mono"] + args
-os.execv("/opt/homebrew/bin/pdftoppm", ["/opt/homebrew/bin/pdftoppm"] + args)
+real = os.environ["REAL_PDFTOPPM"]  # set by run() in test_page_render.py
+os.execv(real, [real] + args)

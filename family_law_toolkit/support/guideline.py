@@ -1,58 +1,36 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jose Miguel Hernandez
 """The California guideline child-support formula (Family Code 4055), with the
-FC 4055(b)(8) allocation per child.
+FC 4055(b)(8) allocation per child: the arithmetic only, no report text.
 
-Net disposable income is an input here; Family Code 4059 deductions are not
-computed. All arithmetic is exact (fractions.Fraction); only the display
-helpers round, to cents, half-up, from the exact value.
+compute() and allocation() are the two entry points. The numbers from the law are in statute.py;
+reading an input and rounding a result are in amounts.py. Net disposable income is an input here;
+Family Code 4059 deductions are not computed. All arithmetic is exact (fractions.Fraction).
 """
 
 import dataclasses
-from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 
-# Table rows of FC 4055(b)(3). Each row is
-#   (upper bound of TN, constant, coefficient of TN, coefficient of 1/TN)
-# so the row fraction is  constant + coefficient_tn * TN + coefficient_inv / TN.
-# Upper bounds are inclusive (reading R3); None means "over $15,000".
-K_ROWS = (
-    # row 1, FC 4055(b)(3): $0-2,900: 0.165 + TN/82,857
-    (Fraction(2900), Fraction("0.165"), Fraction(1, 82857), Fraction(0)),
-    # row 2, FC 4055(b)(3): $2,901-5,000: 0.131 + TN/42,149
-    (Fraction(5000), Fraction("0.131"), Fraction(1, 42149), Fraction(0)),
-    # row 3, FC 4055(b)(3): $5,001-10,000: 0.250
-    (Fraction(10000), Fraction("0.250"), Fraction(0), Fraction(0)),
-    # row 4, FC 4055(b)(3): $10,001-15,000: 0.10 + 1,499/TN
-    (Fraction(15000), Fraction("0.10"), Fraction(0), Fraction(1499)),
-    # row 5, FC 4055(b)(3): over $15,000: 0.12 + 1,200/TN
-    (None, Fraction("0.12"), Fraction(0), Fraction(1200)),
+from family_law_toolkit.support.amounts import (  # noqa: F401  (the four printers stay importable here)
+    InputError,
+    cents_text,
+    fixed,
+    money,
+    parse_amount,
+    parse_percent,
+    parse_wage,
+    plain,
+    round_to_cents,
+)
+from family_law_toolkit.support.statute import (
+    HOURS_PER_WEEK,
+    K_ROWS,
+    MONTHS_PER_YEAR,
+    MULTIPLIERS,
+    WEEKS_PER_YEAR,
 )
 
-# Multipliers for more than one child, FC 4055(b)(4).
-MULTIPLIERS = {
-    1: Fraction(1),  # one child: no multiplier, FC 4055(b)(4)
-    2: Fraction("1.6"),  # FC 4055(b)(4)
-    3: Fraction(2),  # FC 4055(b)(4)
-    4: Fraction("2.3"),  # FC 4055(b)(4)
-    5: Fraction("2.5"),  # FC 4055(b)(4)
-    6: Fraction("2.625"),  # FC 4055(b)(4)
-    7: Fraction("2.75"),  # FC 4055(b)(4)
-    8: Fraction("2.813"),  # FC 4055(b)(4)
-    9: Fraction("2.844"),  # FC 4055(b)(4)
-    10: Fraction("2.86"),  # FC 4055(b)(4)
-}
-
-# FC 4055(b)(7): full-time minimum wage, 40 hours a week, 52 weeks a year,
-# turned into a monthly figure by dividing by 12 (readings R1, R2).
-HOURS_PER_WEEK = 40
-WEEKS_PER_YEAR = 52
-MONTHS_PER_YEAR = 12
-
-SAME_TIME_SHARING_CHOICES = ("yes", "no")  # the optional input, plan reading R10
-
-MAX_DECIMALS = 2
-MAX_ABS_EXPONENT = 15  # amounts must stay below 10**16 so parsing stays cheap
+SAME_TIME_SHARING_CHOICES = ("yes", "no")  # the optional input, reading R10
 
 
 @dataclasses.dataclass(frozen=True)
@@ -68,7 +46,7 @@ class LowIncomeAdjustment:
 
 @dataclasses.dataclass(frozen=True)
 class GuidelineResult:
-    """Exact results of the step 1 computation, named as in the golden data."""
+    """Exact results of the step 1 computation, named as in tests/golden/."""
 
     tn: Fraction
     high_earner: str
@@ -121,70 +99,33 @@ class Allocation:
     bottom: object = None
 
 
-def _parse_decimal(name, value, max_decimals=MAX_DECIMALS):
-    """Parse a decimal string into a finite Decimal with few decimals."""
-    if not isinstance(value, str):
-        raise ValueError("%s must be a decimal string" % name)
-    try:
-        number = Decimal(value.strip())
-    except InvalidOperation:
-        raise ValueError("%s is not a decimal number" % name) from None
-    if not number.is_finite():
-        raise ValueError("%s must be a finite number" % name)
-    if number.as_tuple().exponent < -max_decimals:
-        raise ValueError("%s has more than %d decimals" % (name, max_decimals))
-    if number.adjusted() > MAX_ABS_EXPONENT:
-        raise ValueError("%s is too large" % name)
-    return number
-
-
-def _parse_amount(name, value):
-    number = _parse_decimal(name, value)
-    if number < 0:
-        raise ValueError("%s must not be negative" % name)
-    return Fraction(number)
-
-
-def _parse_percent(name, value):
-    number = _parse_decimal(name, value)
-    if number < 0 or number > 100:
-        raise ValueError("%s must be between 0 and 100" % name)
-    return Fraction(number)
-
-
-def _parse_wage(name, value):
-    number = _parse_decimal(name, value)
-    if number <= 0:
-        raise ValueError("%s must be greater than zero" % name)
-    return Fraction(number)
-
-
 def _parse_children(name, value):
+    """The number of children, 1 to 10, or InputError."""
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError("%s must be a whole number" % name)
+        raise InputError("{%s} must be a whole number" % name, name)
     if value not in MULTIPLIERS:
-        raise ValueError("%s must be between 1 and 10" % name)
+        raise InputError(
+            "{%s} must be between 1 and 10" % name, name,
+            hint="Write how many children the support is for, such as 3.",
+        )
     return value
-
-
-class _NamedValueError(ValueError):
-    """A ValueError whose message uses more than one parameter name.
-
-    names lists the words in the message that are parameter names, and each
-    must appear exactly once as a whole word.
-    """
-
-    def __init__(self, message, names):
-        ValueError.__init__(self, message)
-        self.names = tuple(names)
 
 
 def _parse_same_time_sharing(name, value):
+    """"yes", "no" or None, or InputError."""
     if value is None:
         return None
     if not isinstance(value, str) or value not in SAME_TIME_SHARING_CHOICES:
-        raise ValueError("%s must be yes or no" % name)
+        raise InputError(
+            "{%s} must be yes or no" % name, name,
+            hint="Write yes if all the children share one time-sharing arrangement, or no if they do not.",
+        )
     return value
+
+
+def _shares_differ(shares):
+    """True when one share of time was given per child and they are not all the same."""
+    return shares is not None and any(share != shares[0] for share in shares)
 
 
 def k_row_for(tn):
@@ -222,33 +163,41 @@ def compute(
     minimum_wage_hourly,
     same_time_sharing_arrangement=None,
 ):
-    """Run the guideline formula; inputs are decimal strings, an int and, optionally, yes or no."""
-    a_net = _parse_amount("a_ndi", a_ndi)
-    b_net = _parse_amount("b_ndi", b_ndi)
+    """Run the guideline formula and return a GuidelineResult.
+
+    a_ndi, b_ndi and minimum_wage_hourly are decimal strings in dollars. a_time_percent is one
+    decimal string, or a list of them, one per child. children is an int from 1 to 10.
+    same_time_sharing_arrangement is "yes", "no" or None. Raises amounts.InputError, a ValueError,
+    for an input that cannot be used; its text names the parameter and never the value.
+    """
+    a_net = parse_amount("a_ndi", a_ndi)
+    b_net = parse_amount("b_ndi", b_ndi)
     if isinstance(a_time_percent, (list, tuple)):
-        by_child = tuple(_parse_percent("a_time_percent", item) for item in a_time_percent)
+        by_child = tuple(parse_percent("a_time_percent", item) for item in a_time_percent)
     else:
         by_child = None
-        a_time = _parse_percent("a_time_percent", a_time_percent)
+        a_time = parse_percent("a_time_percent", a_time_percent)
     count = _parse_children("children", children)
-    wage = _parse_wage("minimum_wage_hourly", minimum_wage_hourly)
+    wage = parse_wage("minimum_wage_hourly", minimum_wage_hourly)
     arrangement = _parse_same_time_sharing(
         "same_time_sharing_arrangement", same_time_sharing_arrangement
     )
 
     if by_child is not None:
         if len(by_child) != count:
-            raise _NamedValueError(
-                "a_time_percent needs one percentage per child: the number of "
-                "percentages differs from children",
-                ("a_time_percent", "children"),
+            raise InputError(
+                "{a_time_percent} needs one percentage per child: the number of "
+                "percentages differs from {children}",
+                "a_time_percent", "children",
+                hint="Give one percentage for all the children, or one for each.",
             )
-        if arrangement == "yes" and any(share != by_child[0] for share in by_child):
-            raise _NamedValueError(
-                "a_time_percent gives different percentages per child, and "
-                "same_time_sharing_arrangement is yes: the two inputs "
+        if arrangement == "yes" and _shares_differ(by_child):
+            raise InputError(
+                "{a_time_percent} gives different percentages per child, and "
+                "{same_time_sharing_arrangement} is yes: the two inputs "
                 "contradict each other",
-                ("a_time_percent", "same_time_sharing_arrangement"),
+                "a_time_percent", "same_time_sharing_arrangement",
+                hint="Leave {same_time_sharing_arrangement} out, or give every child the same percentage.",
             )
         # The exact mean of Parent A's shares, never rounded (reading R13).
         a_time = sum(by_child, Fraction(0)) / len(by_child)
@@ -325,11 +274,6 @@ def compute(
     )
 
 
-def _cents(value):
-    """Round a non-negative exact Fraction to whole cents, half-up (reading R4)."""
-    return (200 * value.numerator + value.denominator) // (2 * value.denominator)
-
-
 def allocation(result):
     """The FC 4055(b)(8) allocation per child, or None when none is shown.
 
@@ -350,8 +294,7 @@ def allocation(result):
         or result.payer == "none"
     ):
         return None
-    shares = result.a_time_percent_by_child
-    if shares is not None and any(share != shares[0] for share in shares):
+    if _shares_differ(result.a_time_percent_by_child):
         return None
     base = abs(result.cs_formula)
     factors = [("top", Fraction(1))]
@@ -362,39 +305,9 @@ def allocation(result):
         exact = tuple(
             base * MULTIPLIERS[count] * factor for count in range(1, result.children + 1)
         )
-        shown = tuple(_cents(value) for value in exact)
+        shown = tuple(round_to_cents(value) for value in exact)
         per_child = (shown[0],) + tuple(b - a for a, b in zip(shown, shown[1:]))
         ends[name] = AllocationEnd(
             exact_cumulative=exact, cumulative=shown, per_child=per_child
         )
     return Allocation(top=ends["top"], bottom=ends.get("bottom"))
-
-
-def cents_text(cents):
-    """Format whole cents as dollars and cents."""
-    return "%d.%02d" % divmod(cents, 100)
-
-
-def fixed(value, places):
-    """Format an exact Fraction with fixed decimals, rounded half-up (reading R4).
-
-    Halves round away from zero, so a negative value mirrors its positive twin.
-    """
-    scale = 10 ** places
-    numerator = abs(value.numerator) * scale
-    denominator = value.denominator
-    rounded = (2 * numerator + denominator) // (2 * denominator)
-    sign = "-" if value < 0 and rounded else ""
-    whole, part = divmod(rounded, scale)
-    return "%s%d.%0*d" % (sign, whole, places, part)
-
-
-def money(value):
-    """Format an exact Fraction as dollars and cents, rounded half-up."""
-    return fixed(value, 2)
-
-
-def plain(value, places):
-    """Like fixed, with trailing zeros (and a bare point) removed."""
-    text = fixed(value, places)
-    return text.rstrip("0").rstrip(".") if "." in text else text

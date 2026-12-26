@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Jose Miguel Hernandez
-// Shared date/time utilities for the command-line tools
+/**
+ * Calendar arithmetic for the JavaScript tools: weekday and month names, month lengths, the n-th
+ * weekday of a month, and two ways to print a date.
+ *
+ * Every date is built and read in UTC (Date.UTC and the getUTC* methods), so a calendar date is the
+ * same in every time zone. Dates built in local time can skip a day (for example 2011-12-30 in
+ * Samoa) or print a day early east of UTC. Valid for years 100 and later: Date.UTC reads 0 to 99 as
+ * 1900 to 1999.
+ */
 
-// Weekday names and lookup map
 const weekdayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const nameToOrdinal = {
   sunday: 0,
@@ -23,10 +30,7 @@ const nameToOrdinal = {
   sat: 6,
 };
 
-// Generic month/day helpers.
-// Every date is built and read in UTC (Date.UTC and the getUTC* methods), so a calendar date is
-// the same in every time zone. Dates built in local time can skip a day (for example 2011-12-30
-// in Samoa) or print a day early east of UTC. Valid for years 100 and later.
+/** The number of days in a month; monthIndex is 0 (January) to 11 (December). */
 function daysInMonth(year, monthIndex) {
   return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
 }
@@ -43,6 +47,14 @@ function formatDate(d) {
   return `${y}-${m}-${day}`;
 }
 
+/**
+ * The date of a month's n-th given weekday.
+ * @param {number} year
+ * @param {number} monthIndex 0 (January) to 11 (December)
+ * @param {number} weekdayOrdinal 0 (Sunday) to 6 (Saturday)
+ * @param {number} n from 1
+ * @returns {Date | null} null when the month has fewer than n of them.
+ */
 function getNthOccurrenceDate(year, monthIndex, weekdayOrdinal, n) {
   if (n <= 0) return null;
   const firstDay = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay();
@@ -53,6 +65,7 @@ function getNthOccurrenceDate(year, monthIndex, weekdayOrdinal, n) {
     : null;
 }
 
+/** The date of a month's fifth given weekday, or null when it has four. */
 function getFifthOccurrenceDate(year, monthIndex, weekdayOrdinal) {
   return getNthOccurrenceDate(year, monthIndex, weekdayOrdinal, 5);
 }
@@ -99,15 +112,12 @@ function formatDayLong(d) {
 }
 
 module.exports = {
-  // constants
   weekdayNames,
   nameToOrdinal,
-  // month/day helpers
   daysInMonth,
   formatDate,
   getNthOccurrenceDate,
   getFifthOccurrenceDate,
-  // added for the week calendar
   monthNames,
   addDays,
   formatDayLong,

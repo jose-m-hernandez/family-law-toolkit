@@ -202,21 +202,31 @@ The rules cover all text the tool writes: help, report, notes and error messages
 
 ## 7. When it cannot run
 
-Every case: exit 2, nothing on standard output (except after a failing write, 5.1), and one line on standard error, `python3 -m family_law_toolkit.compare: error: <message>`. In the messages, `--old` stands for whichever option is at fault and `FILE` for its path as typed, escaped as in 5.3. Usage errors end with `. Run with --help to see what each flag means.`, as in the support command. The whole line is escaped as in 5.3, including any argument the parser repeats. Order: the usage check (below); rows 2 to 4 for `--old`, then for `--new`; row 5; rows 6 to 8 (the function's content checks) for `--old`, then for `--new`; then the rest. No traceback is ever printed.
+Every case: exit 2, nothing on standard output (except after a failing write, 5.1), and one line on standard error, `python3 -m family_law_toolkit.compare: error: <message>`. In the messages, `--old` stands for whichever option is at fault and `FILE` for its path as typed, escaped as in 5.3. A message says what is wrong and then what to do next. Usage errors end with `. Run with --help to see what each flag means.`, as in the support command. The whole line is escaped as in 5.3, including any argument the parser repeats. Order: the usage check (below); rows 2 to 4 for `--old`, then for `--new`; row 5; rows 6 to 8 (the function's content checks) for `--old`, then for `--new`; then the rest. No traceback is ever printed. With `FAMILY_LAW_TOOLKIT_DEBUG=1` in the environment, lines starting `debug: ` follow the message; they say where in the code the run stopped and hold no path, argument or text from a file (`docs/decisions/2026-12-25-every-tool-explains-a-failure-the-same-way.md`).
 
-| Case | Message (draft) |
+| Case | Message |
 |---|---|
 | Usage error (3.1) | the argument parser's message, or `--old was given more than once` or `--old cannot be -` |
-| Missing, unreadable, or not a regular file | `cannot read --old FILE: <reason>`, where reason is `no such file`, `permission denied`, `it is a folder`, `it is not a regular file` or `it could not be read` |
-| Over 200,000 bytes | `--old FILE is larger than 200,000 bytes` |
-| Name ends in a refused suffix (3.2) | `--old FILE is not a plain-text file; this version reads plain text and Markdown only` |
-| Same file twice | `--old and --new name the same file` |
-| NUL byte, or a PDF or zip signature (3.2) | `--old FILE is not a plain-text file; this version reads plain text and Markdown only` |
-| Not decodable as UTF-8 | `--old FILE cannot be read as UTF-8` |
-| Empty, only a byte-order mark, or only whitespace | `--old FILE has no text to compare` |
-| Over the paragraph cap (4.4) | `too many paragraphs lie between the first and last differences to compare within this tool's limit` |
-| Standard output closed, or a write fails | `cannot write output` |
-| Any other error | `internal error; the comparison did not finish` |
+| Missing, unreadable, or not a regular file | `cannot read --old FILE: <reason>`, where reason is one of the five below the table |
+| Over 200,000 bytes | `--old FILE is larger than 200,000 bytes. Split both files at the same place and compare the parts.` |
+| Name ends in a refused suffix (3.2) | `--old FILE is not a plain-text file; this version reads plain text and Markdown only. Save its text as a .txt file and compare that.` |
+| Same file twice | `--old and --new name the same file. Give two different files.` |
+| NUL byte, or a PDF or zip signature (3.2) | the same message as a refused suffix |
+| Not decodable as UTF-8 | `--old FILE cannot be read as UTF-8: the first byte that does not fit is on line N. Save the file again as UTF-8 text.` |
+| Empty, only a byte-order mark, or only whitespace | `--old FILE has no text to compare: it is empty or holds only blank space. Check that it is the file you meant.` |
+| Over the paragraph cap (4.4) | `too many paragraphs lie between the first and last differences to compare within this tool's limit. Split both files at the same place and compare the parts.` |
+| Standard output closed, or a write fails | `cannot write output: <cause>. What was printed, if anything, is not complete.`, where cause is `standard output is closed`, `the program reading it stopped early`, `the disk is full`, or the system's name for the error |
+| Any other error | `internal error (<type> at <file>:<line>); the comparison did not finish.`, then that the fault is in the toolkit and where to report it |
+
+The five reasons:
+
+- `no such file. Check the spelling; a path is read from the folder the command runs in.`
+- `permission denied. Allow your account to read it, or use a copy you can open.`
+- `it is a folder. Name one text file inside it.`
+- `it is not a regular file. Save its text to a file first.`
+- `it could not be read (<system error name>). Copy it to another place and compare the copy.`
+
+Ctrl-C ends the run with one line and exit status 130.
 
 The usage check runs in this order (as built, where the first draft was silent): the argument parser's own errors (a missing, unknown or abbreviated option, or any other argument); then, for `--old` and then for `--new`, `was given more than once` before `cannot be -`.
 
@@ -238,7 +248,7 @@ Known limits: a moved paragraph, or the paragraphs it moved past, shows twice; w
 
 ## 9. Test plan
 
-Invented fixtures only: short texts about Parent A and Parent B, written inside the tests or under `tests/fixtures/compare/`, with no real names, places, case numbers or events. Each row is a test; every row from T2 to T18 and from T29 to T35 also expects exit 1, as do T19's text cases, while T19's argument cases expect exit 2.
+Invented fixtures only: short texts about Parent A and Parent B, written in `tests/compare_support.py` or inside the tests, with no real names, places, case numbers or events. Each row is a test; every row from T2 to T18 and from T29 to T35 also expects exit 1, as do T19's text cases, while T19's argument cases expect exit 2.
 - T1 identical bytes: exit 0, the identical result line, no Differences section.
 - T2 one word differs: one Differs entry with its line numbers and context.
 - T3 a paragraph only in new, first and in the middle; T4 only in old, likewise; T5 two paragraphs against three, showing `(paragraph break)` with its line number: fixtures end alike, and no Spacing or File entry appears in any of them.

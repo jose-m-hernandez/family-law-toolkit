@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jose Miguel Hernandez
-"""What counts as a difference between two files' text (spec sections 3.2 and 4).
+"""What counts as a difference between two files' text (docs/specs/compare-drafts.md, 3.2 and 4).
 
 check(data) runs the content checks on one file's bytes; compare(old, new)
 compares two byte strings that check() accepted and returns a Result.
+
+Paragraphs are matched first, then the words inside those that do not match. Any difference in the
+bytes gives at least one entry (4.3). Numbers in brackets in this file are sections of the spec.
 """
 
 import difflib
@@ -59,6 +62,20 @@ def check(data):
         raise Refused("no-text")
 
 
+def first_bad_line(data):
+    """The number, from 1, of the line holding the first byte that is not UTF-8.
+
+    Lines are counted as section 3.2 counts them. Call it only on data that check() refused as
+    not-utf-8.
+    """
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        before = data[:error.start].replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        return before.count(b"\n") + 1
+    raise ValueError("every byte is UTF-8")
+
+
 def describe_line_ends(kinds):
     """`LF`, `CRLF`, `CR`, `none` or `mixed (CRLF 3, LF 28)` (5.2)."""
     counts = [(kind, kinds.count(kind)) for kind in ("CRLF", "LF", "CR") if kind in kinds]
@@ -70,11 +87,14 @@ def describe_line_ends(kinds):
 
 
 def _word(piece):
+    """A piece as it is compared: composed (NFC), without invisible format characters (4.1)."""
     kept = "".join(c for c in piece if unicodedata.category(c) != "Cf")
     return unicodedata.normalize("NFC", kept)
 
 
 class _Paragraph:
+    """One paragraph: its place in the file, its words to compare, and the spacing around them."""
+
     def __init__(self, number, first, last, text, lead, lines):
         self.number, self.first, self.last, self.text, self.lead = number, first, last, text, lead
         self.pieces = text.split()
@@ -128,6 +148,8 @@ class Entry:
 
 
 class Result:
+    """Both files' facts, whether their bytes are identical, and the entries in report order."""
+
     def __init__(self, old, new, identical):
         self.old, self.new, self.identical, self.entries = old, new, identical, []
 
@@ -161,6 +183,7 @@ def _match(a, b, budget):
 
 
 def _paragraph_opcodes(a, b):
+    """difflib's opcodes for the two lists of paragraphs, or TooManyParagraphs (4.4)."""
     start, end = _trim(a, b)
     ma, mb = a[start:len(a) - end], b[start:len(b) - end]
     if len(ma) * len(mb) > MATCH_LIMIT:
@@ -174,6 +197,7 @@ def _paragraph_opcodes(a, b):
 
 
 def _items(paras):
+    """The words of a run of paragraphs, with a marker (word None) at each paragraph break."""
     items = []
     for index, para in enumerate(paras):
         if index:
@@ -183,6 +207,7 @@ def _items(paras):
 
 
 def _differs(old, new, budget):
+    """A Differs entry for two runs of paragraphs; diffs is None past the matching limit."""
     old_items, new_items = _items(old), _items(new)
     ops = _match([w.word for w in old_items], [w.word for w in new_items], budget)
     diffs = None
@@ -199,6 +224,7 @@ def _differs(old, new, budget):
 
 
 def _pair_entries(old, new, lead_compared, budget):
+    """What differs between two paragraphs whose words match: hidden characters, then spacing."""
     entries = []
     if old.pieces != new.pieces:
         ops = _match(old.pieces, new.pieces, budget)
@@ -212,6 +238,7 @@ def _pair_entries(old, new, lead_compared, budget):
 
 
 def _file_entries(old, new):
+    """What differs in the files as a whole: byte-order mark, line ends, the tail (4.3)."""
     texts = []
     if old.bom != new.bom:
         texts.append("byte-order mark in %s only" % ("old" if old.bom else "new"))

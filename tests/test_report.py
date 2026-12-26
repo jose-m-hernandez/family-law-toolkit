@@ -307,9 +307,13 @@ class ReportTests(unittest.TestCase):
         prefix = "python3 -m family_law_toolkit.support: error: "
         cases = (
             ("--a-ndi", "1,000", "is not a decimal number"),
-            ("--a-ndi", "NaN", "must be a finite number"),
+            ("--a-ndi", "NaN", "is not a decimal number"),
+            ("--a-ndi", "9_500", "is not a decimal number"),
+            ("--children", "1_0", "must be a whole number"),
+            ("--children", "2.5", "must be a whole number"),
             ("--a-ndi", "4000.001", "has more than 2 decimals"),
-            ("--a-ndi", "1E+30", "is too large"),
+            ("--a-ndi", "1E+30", "is not a decimal number"),
+            ("--a-ndi", "1" + "0" * 16, "is too large"),
             ("--b-ndi", "-0.01", "must not be negative"),
             ("--a-time-percent", "100.01", "must be between 0 and 100"),
             ("--children", "11", "must be between 1 and 10"),
@@ -327,9 +331,12 @@ class ReportTests(unittest.TestCase):
                 self.assertEqual(done.stdout, "")
                 lines = done.stderr.splitlines()
                 self.assertEqual(len(lines), 1, done.stderr)
-                self.assertEqual(lines[0], prefix + flag + " " + rest)
+                # what is wrong, then what to do next, then the pointer to --help
+                self.assertTrue(lines[0].startswith(prefix + flag + " " + rest + ". "), lines[0])
+                self.assertTrue(lines[0].endswith(". Run with --help to see what each flag means."))
                 self.assertNotIn("_", lines[0][len(prefix):])
-                self.assertNotIn(value, lines[0][len(prefix):])
+                if len(value) > 1:  # a lone 0 is also in the hint's invented figure
+                    self.assertNotIn(value, lines[0][len(prefix):])
 
     def test_cli_help_prints_help_and_exits_0(self):
         outputs = []
@@ -967,8 +974,8 @@ class AllocationReportTests(unittest.TestCase):
         self.assertEqual(done.stdout, "")
         self.assertEqual(len(done.stderr.strip().splitlines()), 1)
         self.assertIn(
-            "python3 -m family_law_toolkit.support: error: argument "
-            "--same-time-sharing-arrangement: invalid choice: 'maybe'",
+            "python3 -m family_law_toolkit.support: error: "
+            "--same-time-sharing-arrangement must be yes or no. ",
             done.stderr,
         )
         done = run_cli(*cli_args(case), FLAG)
@@ -1137,7 +1144,8 @@ class AllocationReportTests(unittest.TestCase):
         for name, action in options.items():
             if name == FLAG:
                 self.assertFalse(action.required)
-                self.assertEqual(list(action.choices), ["yes", "no"])
+                # compute() checks yes or no; the parser would repeat what it refused.
+                self.assertIsNone(action.choices)
             elif name in optional:
                 self.assertFalse(action.required, name)
             else:

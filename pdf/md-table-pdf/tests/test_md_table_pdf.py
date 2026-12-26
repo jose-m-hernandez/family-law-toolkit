@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jose Miguel Hernandez
+"""md-table-pdf from input file to PDF: exit statuses, and every cell present in the result."""
 import os
 import stat
 import subprocess
@@ -12,10 +13,11 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 import make_fixtures as fx  # noqa: E402
 import md_table_pdf  # noqa: E402
+from pdf_common import find_poppler  # noqa: E402
 from pypdf import PdfReader  # noqa: E402
 
 TOOL = os.path.join(ROOT, "md_table_pdf.py")
-PDFTOTEXT = "/opt/homebrew/bin/pdftotext"
+PDFTOTEXT = find_poppler("pdftotext")
 
 
 def sq(s):
@@ -42,6 +44,13 @@ class Base(unittest.TestCase):
     def run_tool(self, *args, cwd=None):
         return subprocess.run([sys.executable, TOOL] + list(args), cwd=cwd or self.d,
                               capture_output=True, text=True)
+
+    def need_glyphs(self, text):
+        """Skip a test of characters that this computer's font does not have."""
+        missing = [ch for ch in text if not md_table_pdf.covered(ch, "reg")]
+        if missing:
+            self.skipTest("the font %s has no %s" % (
+                os.path.basename(md_table_pdf.font_files()[0]), ", ".join("U+%04X" % ord(ch) for ch in missing)))
 
     def make(self, text, name="in.md", *extra):
         p = self.md(name, text)

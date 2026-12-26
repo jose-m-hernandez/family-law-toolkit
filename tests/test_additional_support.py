@@ -351,21 +351,24 @@ class AdditionalSupportTests(unittest.TestCase):
     def test_ao7_row1_a_value_that_is_not_a_plain_number(self):
         self.assert_refused(
             (*AO1, "--childcare-monthly", "abc", *adjusted("5000.00", "3000.00")),
-            "--childcare-monthly is not a decimal number.")
+            "--childcare-monthly is not a decimal number. Use only the digits 0 to 9 "
+            "and one point, such as 9500.00.")
         self.assert_refused(
             (*AO1, "--uninsured-health-monthly", "1.234", *adjusted("5000.00", "3000.00")),
-            "--uninsured-health-monthly has more than 2 decimals.")
+            "--uninsured-health-monthly has more than 2 decimals. Round it to two "
+            "decimals first, such as 9500.00.")
         self.assert_refused(
             (*AO1, *costs("10.00"), "--a-adjusted-ndi", "-1", "--b-adjusted-ndi", "5.00"),
-            "--a-adjusted-ndi must not be negative.")
+            "--a-adjusted-ndi must not be negative. Write 0 or a larger amount.")
         self.assert_refused(
             (*AO1, *costs("10.00"), "--a-cost-share-percent", "x"),
-            "--a-cost-share-percent is not a decimal number.")
+            "--a-cost-share-percent is not a decimal number. Use only the digits 0 to "
+            "9 and one point, such as 15.")
 
     def test_ao7_row1_a_negative_cost(self):
         self.assert_refused(
             (*AO1, "--childcare-monthly", "-0.01", "--a-cost-share-percent", "50"),
-            "--childcare-monthly must not be negative.")
+            "--childcare-monthly must not be negative. Write 0 or a larger amount.")
 
     def test_ao7_row2_a_cost_with_no_way_to_split_it(self):
         line = self.assert_refused(
@@ -413,18 +416,20 @@ class AdditionalSupportTests(unittest.TestCase):
     def test_ao7_row6_a_share_out_of_range_or_an_option_repeated(self):
         self.assert_refused(
             (*AO1, *costs("600.00"), "--a-cost-share-percent", "100.01"),
-            "--a-cost-share-percent must be between 0 and 100.")
+            "--a-cost-share-percent must be between 0 and 100. Write Parent A's share, "
+            "such as 15 for 15 percent.")
         self.assert_refused(
             (*AO1, *costs("600.00"), "--a-cost-share-percent", "-1"),
-            "--a-cost-share-percent must be between 0 and 100.")
+            "--a-cost-share-percent must be between 0 and 100. Write Parent A's share, "
+            "such as 15 for 15 percent.")
         self.assert_refused(
             (*AO1, "--childcare-monthly", "1.00", "--childcare-monthly", "2.00",
              "--a-cost-share-percent", "50"),
-            "--childcare-monthly was given more than once.")
+            "--childcare-monthly was given more than once. Give it once, with the value you mean.")
         self.assert_refused(
             (*AO1, *costs("1.00"), "--a-cost-share-percent", "50",
              "--a-cost-share-percent", "60"),
-            "--a-cost-share-percent was given more than once.")
+            "--a-cost-share-percent was given more than once. Give it once, with the value you mean.")
 
     def test_ao7_row7_a_reduced_figure_below_zero(self):
         # AO2's guideline inputs: basic support 1430.00 paid by A.
@@ -728,13 +733,15 @@ class AdditionalSupportTests(unittest.TestCase):
         self.assertEqual(done.stdout.split("\n").count(CLOSING_LINE), 1)
         self.assertEqual(done.stdout.count(HEADING), 1)
 
-    def test_existing_refusals_are_unchanged(self):
+    def test_a_bad_guideline_value_reads_like_a_bad_cost(self):
         done = run_cli(*guideline("abc", "3000.00", "20"))
         self.assertEqual(done.returncode, 2)
         self.assertEqual(done.stdout, "")
         self.assertEqual(
             done.stderr,
-            "python3 -m family_law_toolkit.support: error: --a-ndi is not a decimal number\n",
+            "python3 -m family_law_toolkit.support: error: --a-ndi is not a decimal number."
+            " Use only the digits 0 to 9 and one point, such as 9500.00."
+            + SUFFIX + "\n",
         )
 
 

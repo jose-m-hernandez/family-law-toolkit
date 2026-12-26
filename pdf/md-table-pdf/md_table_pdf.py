@@ -1,11 +1,22 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jose Miguel Hernandez
-"""Render GitHub-style markdown pipe tables to a landscape US Letter PDF.
+"""md-table-pdf: Markdown pipe tables as a landscape US Letter PDF.
 
-Fails loudly (distinct exit codes, see README.md). Python 3.9 compatible.
-Uses only the standard library, reportlab and pypdf. No network, no logging
-of input content except the output PDF and stderr error messages.
+    python3 pdf/md-table-pdf/md_table_pdf.py INPUT.md [-o OUT.pdf] [--title TEXT] [--font-size N]
+
+Every row of the input is in the PDF, or there is no PDF: after rendering, the tool reads the file
+back and looks for every cell, in order, before it saves anything. A character it cannot draw, a
+malformed table or a word that cannot fit stops the run and names the line. README.md beside this
+file gives the rules.
+
+Needs reportlab, pypdf and a TrueType font that is already on the computer. Python 3.9 or later.
+Exit status: 0 done; 2 usage or input; 3 malformed input; 4 output; 5 no font or package, a failed
+self-check or a fault in the tool.
+
+Reading order: parse() turns text into blocks; check_blocks() refuses what the font cannot draw;
+render() lays the blocks out, twice, so that each page can say "page x of y"; verify() reads the
+result back; run() joins them. Error messages name lines and characters, never a cell's text.
 """
 import argparse
 import io
@@ -16,93 +27,87 @@ import tempfile
 import unicodedata
 from xml.sax.saxutils import escape
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pdf_common import ToolError, console, need_packages, run_tool  # noqa: E402
+
 EXIT_OK, EXIT_USAGE, EXIT_MALFORMED, EXIT_UNWRITABLE, EXIT_UNEXPECTED = 0, 2, 3, 4, 5
 
 SEP_RE = re.compile(r"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$")  # closing #s only after a space
 STRICT_SEP_CELL = re.compile(r":?-{3,}:?$")
-FONT_DIR = "/System/Library/Fonts/Supplemental/"
 ZWSP = "\u200b"
 FONT_FLOOR = 6.0  # smallest size a table is shrunk to so that no word is broken (README: sizes 4-30, default 9)
 FONT_STEP = 0.5
 
 
-class ToolError(Exception):
-    def __init__(self, code, message):
-        Exception.__init__(self, message)
-        self.code = code
-        self.message = message
-
-
-# ---------------------------------------------------------------- parsing
-def split_row(line):
-    """Split a pipe row into cells. `\\|` is a literal pipe."""
-    s = line.strip()
-    cells, cur, i = [], [], 0
-    if s.startswith("|"):
-        s = s[1:]
-    while i < len(s):
-        ch = s[i]
-        if ch == "\\" and i + 1 < len(s) and s[i + 1] == "|":
-            cur.append("|")
-            i += 2
-            continue
-        if ch == "|":
-            cells.append("".join(cur).strip())
-            cur = []
-        else:
-            cur.append(ch)
-        i += 1
-    last = "".join(cur).strip()
-    # a trailing unescaped pipe leaves an empty final fragment: drop it
-    if not (line.strip().endswith("|") and not line.strip().endswith("\\|")
-            and last == ""):
-        cells.append(last)
-    return cells
-
-
 # ------------------------------------------------------------------ fonts
+# Where a TrueType family is looked for, first match first: (regular, bold, code). A missing bold or
+# code file is replaced by the regular one. Arial comes first, so a Mac draws what it always drew;
+# Liberation has Arial's widths, so a table takes the same room on Linux.
+MAC_FONTS = "/System/Library/Fonts/Supplemental/"
+FONT_FAMILIES = (
+    (MAC_FONTS + "Arial Unicode.ttf", MAC_FONTS + "Arial Bold.ttf", MAC_FONTS + "Courier New.ttf"),
+    (MAC_FONTS + "Arial.ttf", MAC_FONTS + "Arial Bold.ttf", MAC_FONTS + "Courier New.ttf"),
+) + tuple(
+    (folder + sans + "-Regular.ttf", folder + sans + "-Bold.ttf", (mono or folder) + "LiberationMono-Regular.ttf")
+    for folder, sans, mono in (
+        ("/usr/share/fonts/truetype/liberation/", "LiberationSans", None),  # Debian, Ubuntu
+        ("/usr/share/fonts/truetype/liberation2/", "LiberationSans", None),
+        ("/usr/share/fonts/liberation-sans/", "LiberationSans", "/usr/share/fonts/liberation-mono/"),  # Fedora
+        ("/usr/share/fonts/liberation/", "LiberationSans", None),  # Arch
+    )
+)
+FONT_VARIABLE = "MD_TABLE_PDF_FONT"  # a .ttf file to use for everything, ahead of the list
+
 _FONTS = {}
 
 
+def font_files():
+    """The (regular, bold, code) files to draw with, or a ToolError saying where to get one."""
+    chosen = os.environ.get(FONT_VARIABLE)
+    if chosen:
+        if os.path.isfile(chosen):
+            return chosen, chosen, chosen
+        raise ToolError(EXIT_UNEXPECTED, "%s names a file that is not there: %s" % (FONT_VARIABLE, chosen))
+    for regular, bold, code in FONT_FAMILIES:
+        if os.path.isfile(regular):
+            return (regular, bold if os.path.isfile(bold) else regular,
+                    code if os.path.isfile(code) else regular)
+    raise ToolError(
+        EXIT_UNEXPECTED,
+        "no font to draw with: looked for Arial (macOS) and Liberation Sans (Linux). Install the "
+        "Liberation fonts (on Debian or Ubuntu, the package fonts-liberation), or set %s to a .ttf "
+        "file you have" % FONT_VARIABLE)
+
+
 def load_fonts():
-    """Register a system TrueType family (already on disk; never downloaded)."""
+    """Register the fonts with reportlab, once. They are read from this computer, never fetched."""
     if _FONTS:
         return _FONTS
-    from reportlab.pdfbase import pdfmetrics
-    from reportlab.pdfbase.ttfonts import TTFont
-    regular = None
-    for name in ("Arial Unicode.ttf", "Arial.ttf"):
-        if os.path.isfile(FONT_DIR + name):
-            regular = FONT_DIR + name
-            break
-    if regular is None:
-        raise ToolError(EXIT_UNEXPECTED, "no system TrueType font found (Arial Unicode.ttf or Arial.ttf)")
-
-    def reg(face, path):
-        pdfmetrics.registerFont(TTFont(face, path))
-        return set(pdfmetrics.getFont(face).face.charToGlyph)
-
-    _FONTS["reg"] = {"name": "MTP-Reg", "cmap": reg("MTP-Reg", regular)}
-    bold = FONT_DIR + "Arial Bold.ttf"
-    if os.path.isfile(bold):
-        _FONTS["bold"] = {"name": "MTP-Bold", "cmap": reg("MTP-Bold", bold)}
-    else:
-        _FONTS["bold"] = _FONTS["reg"]
-    code = FONT_DIR + "Courier New.ttf"
-    if os.path.isfile(code):
-        _FONTS["code"] = {"name": "MTP-Code", "cmap": reg("MTP-Code", code)}
-    else:
-        _FONTS["code"] = _FONTS["reg"]
-    pdfmetrics.registerFontFamily("MTP-Reg", normal="MTP-Reg", bold=_FONTS["bold"]["name"],
-                                  italic="MTP-Reg", boldItalic=_FONTS["bold"]["name"])
-    _FONTS["file"] = os.path.basename(regular)
     from reportlab import rl_config
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFError, TTFont
+
+    loaded, by_path = {}, {}
+    for key, face, path in zip(("reg", "bold", "code"), ("MTP-Reg", "MTP-Bold", "MTP-Code"), font_files()):
+        if path not in by_path:
+            try:
+                pdfmetrics.registerFont(TTFont(face, path))
+            except TTFError as error:
+                raise ToolError(EXIT_UNEXPECTED, "%s is not a TrueType font this tool can use. Set %s to "
+                                "another .ttf file" % (path, FONT_VARIABLE)) from error
+            by_path[path] = {"name": face, "cmap": set(pdfmetrics.getFont(face).face.charToGlyph),
+                             "file": os.path.basename(path)}
+        loaded[key] = by_path[path]
+    pdfmetrics.registerFontFamily("MTP-Reg", normal="MTP-Reg", bold=loaded["bold"]["name"],
+                                  italic="MTP-Reg", boldItalic=loaded["bold"]["name"])
     rl_config.canvas_basefontname = "MTP-Reg"  # no built-in Helvetica anywhere in the file
+    _FONTS.update(loaded)
     return _FONTS
 
 
 def covered(text, face):
+    """True when a face (reg, bold or code) can draw every character of the text."""
     cm = load_fonts()[face]["cmap"]
     return all(ch == ZWSP or ch.isspace() or ord(ch) in cm for ch in text)
 
@@ -128,13 +133,14 @@ def check_text(text, where):
         if cat in ("Cc", "Cf", "Cs", "Co", "Cn"):
             raise ToolError(EXIT_MALFORMED,
                             "%s: control/invisible character U+%04X is not allowed; "
-                            "refusing to drop or guess" % (where, ord(ch)))
+                            "refusing to drop or guess. Delete it from that line" % (where, ord(ch)))
         if cat == "Zs":
             continue  # a space of some width; the line breaker treats it as whitespace
         if ord(ch) not in cm:
             raise ToolError(EXIT_MALFORMED,
-                            "%s: character U+%04X is not in the PDF font (%s); refusing to drop it"
-                            % (where, ord(ch), load_fonts()["file"]))
+                            "%s: character U+%04X is not in the PDF font (%s); refusing to drop it. "
+                            "Use another character, or set %s to a font that has it"
+                            % (where, ord(ch), load_fonts()["reg"]["file"], FONT_VARIABLE))
 
 
 # ---------------------------------------------------------------- parsing
@@ -165,6 +171,7 @@ def split_row(line):
 
 
 def aligns_of(sep_cells):
+    """Each column's alignment, 0 left, 1 centre, 2 right, from the separator row's colons."""
     out = []
     for c in sep_cells:
         c = c.strip()
@@ -244,6 +251,7 @@ def segments(text, markup):
 
 
 def plain(text, markup):
+    """The text a reader sees: with markup on, without its ** and backtick markers."""
     return "".join(t for _, t in segments(text, markup))
 
 
@@ -261,18 +269,18 @@ def inline(text, markup=False):
     return "".join(parts), plain(text, markup)
 
 
-def parse(text, path, markup=False):
+def parse(text, path):
     """Return blocks: ('h', level, text, lineno) | ('p', text, lineno) |
-    ('t', header, rows, lineno, [row linenos], [alignments])."""
+    ('t', header, rows, lineno, [row linenos], [alignments]).
+
+    It reads structure only and needs no font, so a malformed table is reported on any computer.
+    """
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     blocks, para, para_start, i, n = [], [], 0, 0, len(lines)
 
-    def chk(t, where):
-        check_text(plain(t, markup), where)
-
     def flush():
         if para:
-            blocks.append(("p", " ".join(para), para_start))
+            blocks.append(("p", "\n".join(para), para_start))
             del para[:]
 
     while i < n:
@@ -308,10 +316,6 @@ def parse(text, path, markup=False):
                 rows.append(cells)
                 nums.append(j + 1)
                 j += 1
-            for k, cells in enumerate([header] + rows):
-                ln = i + 1 if k == 0 else nums[k - 1]
-                for c in cells:
-                    chk(c, "%s:%d" % (path, ln))
             blocks.append(("t", header, rows, i + 1, nums, aligns_of(sep)))
             i = j
             continue
@@ -323,10 +327,8 @@ def parse(text, path, markup=False):
         m = HEADING_RE.match(st)
         if m:
             flush()
-            chk(m.group(2), "%s:%d" % (path, i + 1))
             blocks.append(("h", len(m.group(1)), m.group(2), i + 1))
         else:
-            chk(st, "%s:%d" % (path, i + 1))
             if not para:
                 para_start = i + 1
             para.append(st)
@@ -335,8 +337,26 @@ def parse(text, path, markup=False):
     return blocks
 
 
+def check_blocks(blocks, path, markup=False):
+    """Refuse the first character, in reading order, that the font cannot draw faithfully."""
+    for block in blocks:
+        if block[0] == "h":
+            texts = [(block[2], block[3])]
+        elif block[0] == "p":
+            texts = [(line, block[2] + k) for k, line in enumerate(block[1].split("\n"))]
+        else:
+            rows = zip([block[1]] + block[2], [block[3]] + block[4])
+            texts = [(cell, number) for row, number in rows for cell in row]
+        for text, number in texts:
+            check_text(plain(text, markup), "%s:%d" % (path, number))
+
+
 # -------------------------------------------------------------- rendering
 def build_pdf(blocks, title, font_size, total_pages, markup=False, path=None):
+    """Lay the blocks out once; return (PDF bytes, pages, tables, body rows).
+
+    total_pages is what the footer prints after "of": "?" on the first pass, the count on the second.
+    """
     from reportlab.lib.pagesizes import letter, landscape
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib import colors
@@ -356,6 +376,7 @@ def build_pdf(blocks, title, font_size, total_pages, markup=False, path=None):
     from reportlab.pdfbase.pdfmetrics import stringWidth
     from reportlab.platypus.paragraph import split as layout_split
     from reportlab.platypus import CondPageBreak
+    from reportlab.platypus.doctemplate import LayoutError
 
     class KeepBreak(CondPageBreak):
         # zero-size and space-transparent: the paragraph spacing around it is exactly what it
@@ -467,6 +488,7 @@ def build_pdf(blocks, title, font_size, total_pages, markup=False, path=None):
                 fixed[c] = req[c]
 
     story, rows_total, tables = [], 0, 0
+    tallest = (0.0, 0)  # the tallest table row with its header, and its line: for the error below
     kinds = []      # parallel to story: "h", "p", "t" or "x" (spacer / title)
     first_rows = {}   # story index of a table -> height of its header row + first body row
     if title:
@@ -478,7 +500,7 @@ def build_pdf(blocks, title, font_size, total_pages, markup=False, path=None):
                            bold_face(b[2])))
             kinds.append("h")
         elif b[0] == "p":
-            story.append(P(b[1], body))
+            story.append(P(b[1].replace("\n", " "), body))
             kinds.append("p")
         else:
             header, rows = b[1], b[2]
@@ -505,6 +527,8 @@ def build_pdf(blocks, title, font_size, total_pages, markup=False, path=None):
             t.wrap(avail, 10 ** 6)  # fills t._rowHeights at the real column widths
             rh = t._rowHeights
             first_rows[len(story)] = rh[0] + (rh[1] if len(rh) > 1 else 0)
+            for height, number in zip(rh[1:], b[4]):
+                tallest = max(tallest, (rh[0] + height, number))
             story.append(t)
             kinds.append("t")
             story.append(Spacer(1, font_size))
@@ -543,11 +567,20 @@ def build_pdf(blocks, title, font_size, total_pages, markup=False, path=None):
                                  "page %d of %s" % (doc.page, total_pages))
         canvas.restoreState()
 
-    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    try:
+        doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    except LayoutError as error:
+        if tallest[0] <= frame_h:
+            raise
+        raise ToolError(
+            EXIT_UNEXPECTED,
+            "%s:%d: this table row is taller than a page, and a row cannot be split. Break its longest "
+            "cell into two rows, or give a smaller --font-size" % (path or "input", tallest[1])) from error
     return buf.getvalue(), doc.page, tables, rows_total
 
 
 def render(blocks, title, font_size, markup=False, path=None):
+    """Lay out twice: the second pass knows how many pages there are, for "page x of y"."""
     _, pages, _, _ = build_pdf(blocks, title, font_size, "?", markup, path)
     data, pages2, tables, rows = build_pdf(blocks, title, font_size, pages, markup, path)
     if pages2 != pages:
@@ -556,7 +589,14 @@ def render(blocks, title, font_size, markup=False, path=None):
 
 
 def _tokens(text):
+    """The words of a text, as the page text can be split into them."""
     return text.replace(ZWSP, "").split()
+
+
+# How a failed self-check ends: what did not happen, and that the input is not to blame.
+_SELF_CHECK_END = (
+    ". No PDF was written. This is a fault in the tool, not in your file; you can report it, without "
+    "the file, at " + console.ISSUES_URL)
 
 
 def _match_at(stream, skip, j, toks):
@@ -580,15 +620,16 @@ def _match_at(stream, skip, j, toks):
     return j
 
 
-def verify(pdf_bytes, blocks, pages, title=None, markup=False):
+def verify(pdf_bytes, blocks, pages, title=None, markup=False, path=None):
     """Ordered, token-boundary check. Page text is read back in page order (footers and the
     repeated header rows at the top of continuation pages removed, both known because this
     tool placed them); then title, headings, paragraphs and every table cell are walked in
-    document order and each must be found, as whole tokens, after the previous match."""
+    document order and each must be found, as whole tokens, after the previous match.
+    Fail with status 5, naming the input line, and not its text, that was not found."""
     from pypdf import PdfReader
     reader = PdfReader(io.BytesIO(pdf_bytes))
     if len(reader.pages) != pages:
-        raise ToolError(EXIT_UNEXPECTED, "verification failed: page count mismatch")
+        raise ToolError(EXIT_UNEXPECTED, "verification failed: page count mismatch" + _SELF_CHECK_END)
     stream, starts = [], []
     for k, pg in enumerate(reader.pages, 1):
         lines = [ln for ln in (pg.extract_text() or "").split("\n") if ln.strip()]
@@ -598,26 +639,27 @@ def verify(pdf_bytes, blocks, pages, title=None, markup=False):
         elif lines and lines[-1].strip() == foot:
             lines = lines[:-1]
         else:
-            raise ToolError(EXIT_UNEXPECTED, "verification failed: footer missing on page %d" % k)
+            raise ToolError(EXIT_UNEXPECTED,
+                            "verification failed: footer missing on page %d" % k + _SELF_CHECK_END)
         starts.append(len(stream))
         for ln in lines:
             stream.extend(_tokens(ln))
 
-    items = []  # (tokens, header tokens of owning table or None for non-body items)
+    items = []  # (tokens, header tokens of owning table or None for non-body items, input line)
     if title:
-        items.append((_tokens(plain(title, markup)), None))
+        items.append((_tokens(plain(title, markup)), None, None))
     for b in blocks:
         if b[0] == "h":
-            items.append((_tokens(plain(b[2], markup)), None))
+            items.append((_tokens(plain(b[2], markup)), None, b[3]))
         elif b[0] == "p":
-            items.append((_tokens(plain(b[1], markup)), None))
+            items.append((_tokens(plain(b[1], markup)), None, b[2]))
         else:
             htoks = [t for c in b[1] for t in _tokens(plain(c, markup))]
             for c in b[1]:
-                items.append((_tokens(plain(c, markup)), None))
-            for r in b[2]:
+                items.append((_tokens(plain(c, markup)), None, b[3]))
+            for r, number in zip(b[2], b[4]):
                 for c in r:
-                    items.append((_tokens(plain(c, markup)), htoks))
+                    items.append((_tokens(plain(c, markup)), htoks, number))
 
     skips = {}
 
@@ -632,7 +674,7 @@ def verify(pdf_bytes, blocks, pages, title=None, markup=False):
         return skips[key]
 
     pos = 0
-    for toks, htoks in items:
+    for toks, htoks, number in items:
         if not toks:
             continue
         sk = skip_for(htoks) if htoks else set()
@@ -642,13 +684,15 @@ def verify(pdf_bytes, blocks, pages, title=None, markup=False):
             if end is not None:
                 break
         if end is None:
-            raise ToolError(EXIT_UNEXPECTED,
-                            "verification failed: table cell text missing from PDF")
+            where = "the title" if number is None else "%s:%d" % (path or "input", number)
+            raise ToolError(EXIT_UNEXPECTED, "verification failed: some text of %s is missing from the "
+                            "finished PDF" % where + _SELF_CHECK_END)
         pos = end
 
 
 # -------------------------------------------------------------------- cli
 def run(args):
+    """Check the options and the input, render, read the result back, and only then save it."""
     if args.out_pos is not None:
         if args.output is not None:
             raise ToolError(EXIT_USAGE, "give the output as a second argument or with -o, not both")
@@ -658,29 +702,38 @@ def run(args):
     inp = os.path.abspath(args.input)
     out = os.path.abspath(args.output) if args.output else os.path.splitext(inp)[0] + ".pdf"
     if not 4 <= args.font_size <= 30:
-        raise ToolError(EXIT_USAGE, "--font-size must be between 4 and 30")
+        raise ToolError(EXIT_USAGE, "--font-size must be between 4 and 30, got %g" % args.font_size)
     if args.title:
+        need_packages(EXIT_UNEXPECTED, "reportlab", "pypdf")
         try:
             check_text(plain(args.title, args.markup), "--title")
         except ToolError as e:
             raise ToolError(EXIT_USAGE, "--title: " + e.message)
     if out == inp or (os.path.exists(out) and os.path.exists(inp) and os.path.samefile(out, inp)):
-        raise ToolError(EXIT_USAGE, "refusing to overwrite the input file")
+        raise ToolError(EXIT_USAGE, "refusing to overwrite the input file. Give -o another name")
     try:
         with open(inp, "rb") as f:
             raw = f.read()
         text = raw.decode("utf-8-sig")
-    except (OSError, UnicodeDecodeError) as e:
-        raise ToolError(EXIT_USAGE, "cannot read input %s (%s)" % (inp, type(e).__name__))
-    blocks = parse(text, inp, args.markup)
+    except OSError as e:
+        raise ToolError(EXIT_USAGE, "cannot read input %s: %s. Check the path" % (inp, e.strerror)) from e
+    except UnicodeDecodeError as e:
+        line = raw[:e.start].replace(b"\r\n", b"\n").replace(b"\r", b"\n").count(b"\n") + 1
+        raise ToolError(EXIT_USAGE, "cannot read input %s as UTF-8: the first byte that does not fit is on "
+                        "line %d. Save the file again as UTF-8 text" % (inp, line)) from e
+    blocks = parse(text, inp)
     if not any(b[0] == "t" for b in blocks):
-        raise ToolError(EXIT_USAGE, "no markdown table found in %s" % inp)
+        raise ToolError(EXIT_USAGE, "no markdown table found in %s. A table is a header row, then a row "
+                        "such as |---|---|, then its rows, with no blank line between them" % inp)
+    need_packages(EXIT_UNEXPECTED, "reportlab", "pypdf")
+    check_blocks(blocks, inp, args.markup)
     outdir = os.path.dirname(out)
     if os.path.isdir(out) or not os.path.isdir(outdir) or not os.access(outdir, os.W_OK | os.X_OK):
-        raise ToolError(EXIT_UNWRITABLE, "output not writable: %s" % out)
+        raise ToolError(EXIT_UNWRITABLE, "output not writable: %s. Give -o a file in a folder that exists "
+                        "and that you can write in" % out)
 
     data, pages, tables, rows = render(blocks, args.title, args.font_size, args.markup, inp)
-    verify(data, blocks, pages, args.title, args.markup)
+    verify(data, blocks, pages, args.title, args.markup, inp)
 
     tmp = None
     try:
@@ -690,39 +743,38 @@ def run(args):
         os.replace(tmp, out)
         tmp = None
     except OSError as e:
-        raise ToolError(EXIT_UNWRITABLE, "output not writable: %s (%s)" % (out, type(e).__name__))
+        raise ToolError(EXIT_UNWRITABLE, "output not writable: %s (%s)" % (out, e.strerror)) from e
     finally:
         if tmp and os.path.exists(tmp):
             os.unlink(tmp)
-    print(out)
-    print("%d tables, %d body rows, %d pages" % (tables, rows, pages))
+    console.write("stdout", "%s\n%d tables, %d body rows, %d pages\n" % (out, tables, rows, pages))
     return EXIT_OK
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="md_table_pdf.py",
-                                 description="Render markdown pipe tables to a landscape Letter PDF.")
-    ap.add_argument("input")
+    """Read the command line, run the tool, and return its exit status."""
+    ap = argparse.ArgumentParser(
+        prog="md_table_pdf.py",
+        description="Render the pipe tables of a Markdown file to a landscape US Letter PDF.",
+        epilog="Exit status: 0 done; 2 usage or input; 3 malformed input; 4 output; 5 no font, a failed "
+               "self-check or a fault in the tool. The rules are in pdf/md-table-pdf/README.md.")
+    ap.add_argument("input", metavar="INPUT.md", help="a UTF-8 Markdown file with at least one table")
     ap.add_argument("out_pos", nargs="?", metavar="OUT.pdf",
                     help="output path; same as -o OUT.pdf (not allowed together with -o; must end in .pdf)")
-    ap.add_argument("-o", "--output")
-    ap.add_argument("--title")
-    ap.add_argument("--font-size", type=float, default=9.0)
+    ap.add_argument("-o", "--output", metavar="OUT.pdf",
+                    help="output path (default: beside the input, with the same name)")
+    ap.add_argument("--title", metavar="TEXT", help="a title above the first block, and in the PDF's details")
+    ap.add_argument("--font-size", type=float, default=9.0, metavar="N",
+                    help="4 to 30 points (default %(default)g); a table too wide for the page is set smaller")
     ap.add_argument("--markup", action="store_true",
                     help="render **bold** and `code` (flanked, with a letter or digit inside). "
                          "This removes ** and backticks when they form markers, so literal "
                          "mode is the default for exactly that reason")
     try:
-        args = ap.parse_args(argv)  # argparse exits 2 on usage errors
-        return run(args)
-    except ToolError as e:
-        sys.stderr.write("error: %s\n" % e.message)
-        return e.code
+        args = ap.parse_args(argv)  # argparse prints usage errors and exits 2
     except SystemExit as e:
         return e.code if isinstance(e.code, int) else EXIT_USAGE
-    except BaseException as e:  # fail closed; type name only, no input content
-        sys.stderr.write("error: unexpected %s\n" % type(e).__name__)
-        return EXIT_UNEXPECTED
+    return run_tool("md_table_pdf", lambda: run(args), "no PDF was written")
 
 
 if __name__ == "__main__":

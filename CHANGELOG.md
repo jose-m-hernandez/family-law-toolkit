@@ -6,9 +6,37 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Every tool says what was wrong, which flag, file or line it was, and what to do next. With `FAMILY_LAW_TOOLKIT_DEBUG=1` in the environment, a failure also prints where in the code it happened; those lines never hold what you typed. See `docs/decisions/2026-12-25-every-tool-explains-a-failure-the-same-way.md`.
+- `support` names a flag it does not know and the nearest one it does, such as `--a-ndi` for `--a-nid`. It no longer prints a value it refused, whether that stood beside an unknown flag, ran into a flag, or followed `--same-time-sharing-arrangement`.
+- `support` says how to write a number it refused: take out the comma, the dollar sign or the percent sign, use fewer decimals, and so on. It never repeats the number.
+- md-table-pdf runs on Linux as well as macOS: it draws with Liberation Sans where Arial is missing, and `MD_TABLE_PDF_FONT` can name another font.
+- page-render finds poppler in both of Homebrew's folders and on the PATH. When a poppler program is missing, the message says how to install it.
+- Both PDF tools name a Python package that is not installed, and the Python they looked in.
+- `docs/architecture.md`: how the code is arranged, how to report a failure, and what to do when the law changes.
+- Tests that read the K table, the multipliers and the low-income hours out of the filed text of FC 4055, run the 88 commands printed in the derivations, keep each layer from importing the ones above it, check that the two week tools agree, and check every link and path the pages name.
+- CI runs the JavaScript tests on Node 22, 24 and 26 and the PDF tools' tests on Linux as well as macOS, and every job has a time limit.
+
 ### Changed
 
+- `support` refuses a flag given twice, except `--a-time-percent`. Before, it kept the last value without a word.
+- `support` takes only plain digits. Before, it read `9_500`, `1e4` and digits of other scripts as numbers.
+- page-render's `--overwrite` refuses a folder that holds another PDF's manifest. Before, it replaced that manifest.
+- Ctrl-C ends a Python tool with one line and exit status 130.
+- The figures the calculator takes from the law are in one file, `family_law_toolkit/support/statute.py`, and reading and rounding numbers are in `amounts.py`. No figure in any report changes. See `docs/decisions/2026-12-25-the-numbers-from-the-law-live-in-one-file.md`.
+- The README opens with what each tool is for, says how to get the files, and has a section on errors. AGENTS.md, the calculator skill and the PDF tools' READMEs are rewritten to match. AGENTS.md's standing orders are unchanged.
 - CI no longer runs the barred-strings scan and no longer reads its private list; the owner scans each open pull request from their own machine.
+
+### Fixed
+
+- `node js/nth-week.js` exited 0 when its output was lost, for example on a full disk. It now says so and exits 1, and `week-calendar.js` does the same instead of printing a stack trace.
+- `support` printed a Python traceback when its output could not be written, or when the terminal was set to an encoding without the report's dash.
+- page-render wrote its images before its manifest, so a failure between the two left images with no manifest. It now writes all of its files or none.
+- md-table-pdf says which row is taller than a page, instead of naming only an internal error.
+- The README's commands for the PDF tools use the virtual environment's Python.
+- `docs/barred-strings-scan.md` says that the scan needs a branch and the full history.
+- The compare spec names the file that holds its fixtures.
 
 ## [0.2.0] - 2026-11-22
 

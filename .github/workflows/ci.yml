@@ -13,6 +13,7 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     strategy:
       matrix:
         python-version: ["3.9", "3.x"]
@@ -25,15 +26,20 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: python3 -m unittest discover -s tests -t . -v
 
+  # Every Node version the README names: the oldest it supports to the newest long-term one.
   node-tests:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        node-version: ["22", "24", "26"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "26"
+          node-version: ${{ matrix.node-version }}
       - name: Run the JavaScript tests (fail if none ran)
         run: |
           node --test --test-reporter=tap "js/**/*.test.js" > "${RUNNER_TEMP}/tap.txt" || { cat "${RUNNER_TEMP}/tap.txt"; exit 1; }
@@ -41,7 +47,16 @@ jobs:
           grep -Eq '^# tests [1-9]' "${RUNNER_TEMP}/tap.txt"
 
   pdf-tests:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            system-packages: brew install poppler
+          - os: ubuntu-24.04
+            system-packages: sudo apt-get update && sudo apt-get install -y poppler-utils fonts-liberation
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,13 +64,14 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.9"
-      - run: brew install poppler
+      - run: ${{ matrix.system-packages }}
       - run: python3 -m pip install -r pdf/requirements.txt
       - run: python3 pdf/run_tests.py
 
   changelog:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:

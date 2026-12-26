@@ -1,23 +1,31 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jose Miguel Hernandez
-"""Command line: python3 -m family_law_toolkit.support --a-ndi ... (five flags required, six optional)."""
+"""Command line: python3 -m family_law_toolkit.support --a-ndi ... (five flags required, six optional).
 
-import argparse
+This file turns flags into the inputs of guideline.compute() and additional.compute_additional(),
+and their errors into sentences about the flags the person typed. It does no arithmetic and writes
+no report text: those are in guideline.py, additional.py and report.py.
+"""
+
 import dataclasses
+import difflib
+import re
 import sys
 
+from family_law_toolkit import console
 from family_law_toolkit.support.additional import (
     AdditionalSupportRefused,
     compute_additional,
 )
-from family_law_toolkit.support.guideline import (
-    _parse_amount,
-    _parse_percent,
-    compute,
-)
+from family_law_toolkit.support.amounts import InputError, parse_amount, parse_percent
+from family_law_toolkit.support.guideline import compute
 from family_law_toolkit.support.report import render_report
 
+_PROG = "python3 -m family_law_toolkit.support"
+_UNFINISHED = "no report was printed"
+_FLAG_SHAPE = re.compile(r"--[A-Za-z]+(?:-[A-Za-z]+)*\Z")
 
+# Each input's name in compute() and compute_additional(), and the flag that gives it.
 _FLAG_FOR_NAME = {
     "a_ndi": "--a-ndi",
     "b_ndi": "--b-ndi",
@@ -31,19 +39,21 @@ _FLAG_FOR_NAME = {
     "b_adjusted_ndi": "--b-adjusted-ndi",
     "a_cost_share_percent": "--a-cost-share-percent",
 }
+_REQUIRED = ("a_ndi", "b_ndi", "a_time_percent", "children", "minimum_wage_hourly")
 
-# The new options, in the order their values are checked. The first four are
-# amounts; the last is a percent.
-_NEW_AMOUNTS = (
+# The inputs of the additional child support section, in the order their values are checked.
+_COST_SHARE = "a_cost_share_percent"
+_ADDITIONAL = (
     "childcare_monthly",
     "uninsured_health_monthly",
     "a_adjusted_ndi",
     "b_adjusted_ndi",
+    _COST_SHARE,
 )
-_NEW_PERCENT = "a_cost_share_percent"
-_NEW_ORDER = _NEW_AMOUNTS + (_NEW_PERCENT,)
+# The one flag that may repeat: once per child.
+_REPEATABLE = "a_time_percent"
 
-# Shown in the refusals that ask for the income figures (spec 3.3).
+# Shown in the refusals that ask for the income figures (docs/specs/add-ons.md, 3.3).
 E3 = (
     "If no spousal support is or has been ordered, enter the same figures you "
     "gave for `--a-ndi` and `--b-ndi`."
@@ -135,76 +145,83 @@ Example with costs, with invented numbers:
       --a-adjusted-ndi 5000.00 --b-adjusted-ndi 3000.00"""
 
 
-class _OneLineParser(argparse.ArgumentParser):
-    """Report any usage problem as one line on stderr and exit 2."""
-
-    def error(self, message):
-        sys.stderr.write(
-            "%s: error: %s. Run with --help to see what each flag means.\n"
-            % (self.prog, message)
-        )
-        raise SystemExit(2)
-
-
 def _build_parser():
-    parser = _OneLineParser(
-        prog="python3 -m family_law_toolkit.support",
-        allow_abbrev=False,
-        add_help=False,
-    )
-    parser.add_argument("--a-ndi", required=True)
-    parser.add_argument("--b-ndi", required=True)
-    parser.add_argument("--a-time-percent", required=True, action="append")
-    parser.add_argument("--children", required=True, type=int)
-    parser.add_argument("--minimum-wage-hourly", required=True)
-    parser.add_argument(
-        "--same-time-sharing-arrangement", choices=["yes", "no"], required=False
-    )
-    # Additional child support. Each is append, so a repeat can be seen and refused.
-    for name in _NEW_ORDER:
+    """The eleven options. Each is `append`, so that a flag given twice can be seen and refused."""
+    parser = console.OneLineParser(prog=_PROG, allow_abbrev=False, add_help=False)
+    for name, flag in _FLAG_FOR_NAME.items():
         parser.add_argument(
-            _FLAG_FOR_NAME[name], dest=name, action="append", required=False
+            flag,
+            dest=name,
+            action="append",
+            required=name in _REQUIRED,  # no `choices`: the parser would repeat the value it refused
         )
     return parser
 
 
-def _refuse(message):
-    """Print one line to stderr, nothing to stdout; message is a whole sentence."""
-    sys.stderr.write(
-        "python3 -m family_law_toolkit.support: error: %s "
-        "Run with --help to see what each flag means.\n" % message
-    )
-    return 2
+def _input_problem(error):
+    """An InputError as the sentence the person reads, naming the flag they typed."""
+    return console.UsageError(error.worded(_FLAG_FOR_NAME))
 
 
-def _parse_new_options(args):
-    """Check the five new options. Returns (values, None) or (None, refusal message).
-
-    values maps each option's dest to a Fraction, or to None when not given.
-    The order of the checks is fixed so every combination has one message.
-    """
-    for name in _NEW_ORDER:
-        if len(getattr(args, name) or ()) > 1:
-            return None, "%s was given more than once." % _FLAG_FOR_NAME[name]
+def _single_values(args):
+    """Every option's one value, or None when it was not given; a repeat is refused."""
     values = {}
-    for name in _NEW_ORDER:
-        given = getattr(args, name)
-        if given is None:
-            values[name] = None
-            continue
-        parse = _parse_percent if name == _NEW_PERCENT else _parse_amount
-        try:
-            values[name] = parse(name, given[0])
-        except ValueError as error:
-            words = str(error).split(" ")
-            words[0] = _FLAG_FOR_NAME.get(words[0], words[0])
-            return None, " ".join(words) + "."
-    return values, None
+    for name, flag in _FLAG_FOR_NAME.items():
+        given = getattr(args, name) or []
+        if name == _REPEATABLE:
+            values[name] = given[0] if len(given) == 1 else given
+        elif len(given) > 1:
+            raise console.UsageError(
+                "%s was given more than once. Give it once, with the value you mean" % flag)
+        else:
+            values[name] = given[0] if given else None
+    return values
+
+
+def _parse(arguments):
+    """The arguments as parsed. What does not belong is refused without repeating any value.
+
+    An unknown flag is looked for first. The parser would report a misspelled --a-ndi only as
+    --a-ndi missing, and would print the amount beside an unknown flag.
+    """
+    for item in arguments:
+        flag = item.split("=", 1)[0]
+        if flag.startswith("--") and flag not in _FLAG_FOR_NAME.values():
+            if not _FLAG_SHAPE.match(flag):  # a value run into the flag, such as --a-ndi9500
+                raise console.UsageError(
+                    "An argument that starts with -- is not a flag of this command. Put a space "
+                    "between a flag and its value")
+            near = difflib.get_close_matches(flag, _FLAG_FOR_NAME.values(), n=1)
+            raise console.UsageError("%s is not a flag of this command%s" % (
+                flag, ". Did you mean %s?" % near[0] if near else ""))
+    args, stray = _build_parser().parse_known_args(arguments)
+    if stray:
+        raise console.UsageError(
+            "A value was given that belongs to no flag. Each flag takes one value, with no space in it")
+    return args
+
+
+def _whole_number(name, text):
+    """A count typed on the command line. int() alone would also take 1_0 for 10."""
+    text = text.strip()
+    if not re.match(r"[0-9]+\Z", text) or len(text) > 9:
+        raise InputError("{%s} must be a whole number" % name, name,
+                         hint="Write how many children the support is for, such as 3.")
+    return int(text)
+
+
+def _additional_values(values):
+    """The additional child support inputs as Fractions, or None where not given."""
+    parsed = {}
+    for name in _ADDITIONAL:
+        parse = parse_percent if name == _COST_SHARE else parse_amount
+        parsed[name] = None if values[name] is None else parse(name, values[name])
+    return parsed
 
 
 def _combination_refusal(values):
     """The refusal for a combination of the new options, or None (spec 3.3)."""
-    share = values[_NEW_PERCENT]
+    share = values[_COST_SHARE]
     a_adjusted = values["a_adjusted_ndi"]
     b_adjusted = values["b_adjusted_ndi"]
     adjusted_given = [
@@ -246,56 +263,40 @@ def _combination_refusal(values):
     return None
 
 
-def main(argv=None):
-    arguments = sys.argv[1:] if argv is None else list(argv)
-    if "-h" in arguments or "--help" in arguments:
-        sys.stdout.write(_HELP_TEXT + "\n")
+def _run(arguments):
+    """Parse, check, compute, print. Returns 0; every refusal is an exception."""
+    if console.wants_help(arguments):
+        console.write("stdout", _HELP_TEXT + "\n")
         return 0
-    args = _build_parser().parse_args(argv)
-    values, refusal = _parse_new_options(args)
-    if refusal is None:
-        refusal = _combination_refusal(values)
-    if refusal is not None:
-        return _refuse(refusal)
-    # One value is a single share of time; repeating the flag gives one per child.
-    shares = args.a_time_percent
-    a_time_percent = shares[0] if len(shares) == 1 else shares
+    values = _single_values(_parse(arguments))
     try:
+        extra = _additional_values(values)
+        refusal = _combination_refusal(extra)
+        if refusal is not None:
+            raise console.UsageError(refusal)
         result = compute(
-            args.a_ndi,
-            args.b_ndi,
-            a_time_percent,
-            args.children,
-            args.minimum_wage_hourly,
-            args.same_time_sharing_arrangement,
+            values["a_ndi"],
+            values["b_ndi"],
+            values["a_time_percent"],
+            _whole_number("children", values["children"]),
+            values["minimum_wage_hourly"],
+            values["same_time_sharing_arrangement"],
         )
-    except ValueError as error:
-        # A plain ValueError names its parameter in the first word only. An error
-        # that names several declares them (error.names); only those words map.
-        names = getattr(error, "names", None)
-        words = str(error).split(" ")
-        if names is None:
-            words[0] = _FLAG_FOR_NAME.get(words[0], words[0])
-        else:
-            words = [_FLAG_FOR_NAME[w] if w in names else w for w in words]
-        message = " ".join(words)
-        sys.stderr.write("python3 -m family_law_toolkit.support: error: %s\n" % message)
-        return 2
-    if values["childcare_monthly"] is not None or values["uninsured_health_monthly"] is not None:
-        try:
-            additional = compute_additional(
-                result,
-                values["childcare_monthly"],
-                values["uninsured_health_monthly"],
-                values["a_adjusted_ndi"],
-                values["b_adjusted_ndi"],
-                values[_NEW_PERCENT],
-            )
-        except AdditionalSupportRefused as error:
-            return _refuse(str(error))
-        result = dataclasses.replace(result, additional=additional)
-    sys.stdout.write(render_report(result) + "\n")
+        if extra["childcare_monthly"] is not None or extra["uninsured_health_monthly"] is not None:
+            additional = compute_additional(result, *[extra[name] for name in _ADDITIONAL])
+            result = dataclasses.replace(result, additional=additional)
+    except InputError as error:
+        raise _input_problem(error) from error
+    except AdditionalSupportRefused as error:
+        raise console.UsageError(str(error)) from error
+    console.write("stdout", render_report(result) + "\n")
     return 0
+
+
+def main(argv=None):
+    """Run the command. Exit status: 0 the report was printed, 2 it could not be."""
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    return console.run_command(_PROG, _run, arguments, _UNFINISHED)
 
 
 if __name__ == "__main__":

@@ -4,68 +4,70 @@ You are an AI agent helping someone who is working with California family-law do
 using this repository. This file is your instructions. It applies to every
 task here.
 
-## Status
+## What ships
 
-Version 0.2.0. Four commands ship, and two optional PDF tools.
-The first is `python3 -m family_law_toolkit.support`. It takes five required
-inputs (`--a-ndi`, `--b-ndi`, `--a-time-percent`, `--children`,
-`--minimum-wage-hourly`) and six optional inputs: the original one
-(`--same-time-sharing-arrangement`) and five for additional child support
-(`--childcare-monthly`, `--uninsured-health-monthly`, `--a-adjusted-ndi`,
-`--b-adjusted-ndi`, `--a-cost-share-percent`). It prints a text report of the
-California guideline child-support formula (Family Code section 4055) on the net
-disposable income the person enters. With two or more children, and
-`--same-time-sharing-arrangement yes`, it also shows the per-child allocation
-of section 4055(b)(8). Its report also has an additional-child-support section
-(FC 4062, 4061): with no cost entered it says so; with a cost, it splits the
-costs the person typed between the parents, either in proportion to the two
-adjusted net disposable income figures the person typed (after taking the basic
-support it printed from the paying parent's figure, FC 4061(d)) or by a split
-the person chose. It does not work out net disposable income, does not adjust
-income for spousal support, and does not say which costs count or what any court
-will order. The second
-is `python3 -m family_law_toolkit.compare --old FILE --new FILE`, which
-compares two files' text. It reads two UTF-8 plain-text or Markdown files, up
-to 200,000 bytes each, and prints a plain-text report of the differences in
-their text, by paragraph and then by word, with each file's path, byte size and
-sha256. Exit status 0 means the files are identical byte for byte, 1 means they
-differ, and 2 means the comparison could not run; say which. It does not say
-whether any difference matters, does not read PDF or Word files, and does not
-compare formatting. Report what it lists; its Notes say what is not compared,
-so do not call the list complete; what a difference means for the
-person's case is for a lawyer, the court's self-help center, or the family law
-facilitator. The third is `node js/nth-week.js` (JavaScript; it needs Node.js).
-It takes a required anchor weekday (`--anchor Tuesday` or `--weekday 2`) and
-optional `--start` and `--end` years (1583 to 9999), and prints the dates in that range that
-are a fifth occurrence of the weekday, a count for each year, and a summary.
-It writes the label "Educational; not legal advice; not certified for court
-filing; consult counsel." to standard error first, on every run. Give `--anchor` or `--weekday`, not both; bad input prints a message and exits 1 with no results. It counts
-calendar dates only and does not say what any schedule, order or week number
-means for the person's case. The fourth is `node js/week-calendar.js`
-(JavaScript; it needs Node.js). It takes the required year, month and
-`--anchor` weekday, and the optional `--day` and `--grid`, and prints the
-Sunday-to-Saturday weeks of that month, numbered from the first week that
-contains the anchor weekday, with each week's dates, the days of the month
-before week 1 and after the last week, the dates of the `--day` weekdays, and
-a grid if asked. It writes the same label to standard error first, on every
-run; bad input prints a message and exits 1 with no results. It numbers
-calendar weeks only and does not say what any schedule, order or week number
-means for the person's case. `python3 pdf/page-render/page_render.py` renders chosen
-pages of a PDF to PNG images and writes a manifest and an HTML contact sheet. It
-needs pypdf and poppler. `python3 pdf/md-table-pdf/md_table_pdf.py` renders
-Markdown pipe tables to a landscape US Letter PDF. It needs reportlab and pypdf,
-and it runs on macOS only. Both exit 0 on success and with another status (2 to
-5) when they could not run or refused; say which. Neither says what a page or
-table means for the person's case. Nothing else ships. If the person asks you to do something this repository does
-not yet do, say so plainly instead of improvising it.
+Version 0.2.0. Six commands and nothing else. If the person asks for something
+this repository does not do, say so plainly instead of improvising it.
+
+| To do this | Run, from the repository root | Needs |
+|---|---|---|
+| Guideline child support, and the split of additional costs | `python3 -m family_law_toolkit.support` | Python 3.9 or later |
+| Compare two files' text | `python3 -m family_law_toolkit.compare` | Python 3.9 or later |
+| Months with five of a weekday | `node js/nth-week.js` | Node.js 22 or later |
+| Weeks of one month, numbered | `node js/week-calendar.js` | Node.js 22 or later |
+| Pages of a PDF as images | `python pdf/page-render/page_render.py` | pypdf and poppler |
+| Markdown tables as a PDF | `python pdf/md-table-pdf/md_table_pdf.py` | reportlab, pypdf and a font |
+
+Run a command with `--help` for its flags, and read its section of the
+[README](README.md) for an example and its limits. For the calculator, use the
+skill in `skills/support-calculator/SKILL.md`. The two PDF tools run on macOS and
+Linux, with the `python` of a virtual environment that holds their packages; the
+README's PDF section shows how to make one. Ask the person before you install
+anything.
+
+## What each one does not do
+
+- **Calculator:** it works on net disposable income the person types. It does
+  not work that income out, does not adjust it for spousal support, and does not
+  say which costs count or what any court will order.
+- **Compare:** it does not say whether a difference matters, and it does not read
+  PDF or Word files or compare formatting. Report what it lists. Its Notes say
+  what is not compared, so do not call the list complete.
+- **Fifth weeks and week calendar:** they count calendar dates. They do not say
+  what a schedule, an order or a week number means for the person's case.
+- **PDF tools:** they do not say what a page or a table means for the person's
+  case.
+
+## Reading the result
+
+Report the exit status with the output.
+
+| Command | 0 | 1 | 2 or more |
+|---|---|---|---|
+| Calculator | report printed | not used | could not run |
+| Compare | files identical, byte for byte | files differ | could not run |
+| Fifth weeks, week calendar | result printed | could not run | not used |
+| PDF tools | files written | not used | could not run, or refused |
+
+When a command could not run, standard error says what was wrong and what to do
+next. Pass that on. You may take out a comma or a dollar sign it complains about.
+For anything else, ask the person: never change a figure to make a run succeed.
+
+The fifth-week counter and the week calendar write "Educational; not legal
+advice; not certified for court filing; consult counsel." to standard error on
+every run. That line is a label, not an error. Keep it with anything you quote.
+
+If a message says "internal error", the fault is in the toolkit. Running the
+same command with `FAMILY_LAW_TOOLKIT_DEBUG=1` set shows where. Those lines hold
+no figures, but the command line above them does, so do not copy it into an
+issue.
 
 ## Standing orders
 
 1. **Explain; never advise.** Explain what a tool computes and what each input
-   means. Never say what figure
-   to claim, what to file or argue, or what outcome to expect. For those
-   questions, point them to a lawyer, the court's self-help center, or the
-   family law facilitator.
+   means. Never say what figure to claim, what to file or argue, or what outcome
+   to expect. For those questions, point them to a lawyer, the court's self-help
+   center, or the family law facilitator.
 2. **Never file, send or post anything** on the person's behalf.
 3. **Claim only what a shipped command does.** Describe the tools by what they
    actually ran and returned. Never call any output "filing-ready", "court-ready",
@@ -78,5 +80,6 @@ not yet do, say so plainly instead of improvising it.
 
 ## Working on this repository itself
 
-If you are changing the code rather than using it, follow
+If you are changing the code rather than using it, start with
+[docs/architecture.md](docs/architecture.md), then follow
 [CONTRIBUTING.md](CONTRIBUTING.md) and the records in `docs/decisions/`.

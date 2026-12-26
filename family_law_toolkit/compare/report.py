@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jose Miguel Hernandez
-"""Plain-text comparison report (spec section 5).
+"""The comparison report as plain text (docs/specs/compare-drafts.md, section 5).
 
 Every page starts with the identity line. render_report(result, old_path,
 new_path) is the one way to produce report text.
+
+Everything that came from a file or from the command line goes through escape() first, so that no
+hidden character can pass unseen or start a line of its own.
 """
 
 import textwrap
@@ -11,11 +14,10 @@ import unicodedata
 
 from family_law_toolkit import TOOLKIT_NAME, __version__
 from family_law_toolkit.compare.differences import DETAIL_LINE, DETAIL_LINE_HIDDEN, describe_line_ends
+from family_law_toolkit.console import EDUCATIONAL_LINE
+from family_law_toolkit.pages import paginate
 
 IDENTITY_LINE = TOOLKIT_NAME + " v" + __version__ + " — not certified for court filing"
-EDUCATIONAL_LINE = "Educational; not legal advice; not certified for court filing; consult counsel."
-PAGE_LINES = 60
-BODY_LINES_PER_PAGE = PAGE_LINES - 2  # the identity line and one blank line
 
 NOTES = (
     'This report lists differences in the text of the two files. It does not say whether any difference matters.',
@@ -59,26 +61,19 @@ def escape(text, quote=False, space=False, ascii_only=False):
 
 
 def _wrap(line, indent=7):
+    """One report line as lines of at most 78 characters, the later ones indented."""
     return textwrap.wrap(
         line, width=78, subsequent_indent=" " * indent, break_long_words=False, break_on_hyphens=False
     )
 
 
-def paginate(body_lines):
-    """Split body lines into pages; each page opens with the identity line."""
-    lines = list(body_lines)
-    chunks = [
-        lines[start:start + BODY_LINES_PER_PAGE]
-        for start in range(0, len(lines), BODY_LINES_PER_PAGE)
-    ] or [[]]
-    return ["\n".join([IDENTITY_LINE, ""] + chunk) for chunk in chunks]
-
-
 def _count(number, word):
+    """`1 line`, `2 lines`, `1,200 bytes`."""
     return "{:,} {}{}".format(number, word, "" if number == 1 else "s")
 
 
 def _place(side, paras):
+    """Where a run of paragraphs is: `old file paragraph 2, file line 3`."""
     first, last = paras[0], paras[-1]
     numbers = "paragraph %d" % first.number if first is last else "paragraphs %d-%d" % (first.number, last.number)
     lines = "line %d" % first.first if first.first == last.last else "lines %d-%d" % (first.first, last.last)
@@ -86,6 +81,7 @@ def _place(side, paras):
 
 
 def _shown(items, ascii_only):
+    """Words in double quotes, escaped, with `(paragraph break)` between paragraphs."""
     groups, current = [], []
     for item in items:
         if item.word is None:
@@ -101,6 +97,7 @@ def _shown(items, ascii_only):
 
 
 def _span(side, items):
+    """`old file line 3` or `old file lines 3-5`."""
     first, last = items[0].line, items[-1].line
     if first == last:
         return "%s file line %d" % (side, first)
@@ -108,6 +105,7 @@ def _span(side, items):
 
 
 def _word_line(diff):
+    """The lines for one word difference, with code points when a character is not plain ASCII."""
     def sides(ascii_only):
         if diff.old and diff.new:
             return "old %s, new %s" % (_shown(diff.old, ascii_only), _shown(diff.new, ascii_only))
@@ -127,6 +125,7 @@ def _word_line(diff):
 
 
 def _run_line(old, new):
+    """The lines for one hidden or look-alike difference, always as code points."""
     def side(pieces):
         shown = " ".join(escape(p, quote=True, ascii_only=True) for p in pieces)
         return '"%s"' % shown if pieces else "(nothing)"
@@ -135,6 +134,7 @@ def _run_line(old, new):
 
 
 def _text_lines(label, paras):
+    """The full text of each paragraph, wrapped, labelled old or new."""
     return [
         line for para in paras
         for line in _wrap("     %s: %s" % (label, " ".join(escape(piece) for piece in para.pieces)))
@@ -142,6 +142,7 @@ def _text_lines(label, paras):
 
 
 def _entry_lines(number, entry):
+    """Every line of one numbered entry (5.3)."""
     head = "  %d. %s: " % (number, _LABELS[entry.kind])
     if entry.kind == "file":
         return [head + entry.text]
@@ -166,6 +167,7 @@ def _entry_lines(number, entry):
 
 
 def _result_line(result):
+    """The one line that says identical, or how many entries of each kind there are."""
     if result.identical:
         return "Result: the two files are identical, byte for byte."
     kinds = [entry.kind for entry in result.entries]
@@ -210,4 +212,4 @@ def render_report(result, old_path, new_path):
     body += ["", "Notes"]
     for note in NOTES:
         body += _wrap("  " + note, 2)
-    return "\f".join(paginate(body)) + "\n"
+    return "\f".join(paginate(body, IDENTITY_LINE)) + "\n"

@@ -1,15 +1,26 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jose Miguel Hernandez
-"""Render selected PDF pages to PNGs, with a contact sheet and a manifest.
+"""page-render: selected pages of a PDF as PNG images, with a contact sheet and a manifest.
 
-Python 3.9 compatible. Exit codes: 0 ok, 2 usage/input, 3 page spec, 4 output dir, 5 unexpected.
+    python3 pdf/page-render/page_render.py INPUT.pdf --pages 1-3,9 -o OUTDIR
+
+It is for reading and citing a scan, so the one thing it must never do is show the wrong page. pypdf
+alone picks page N; poppler renders it twice, from a one-page copy and from the whole file; and the
+two images must be identical, or nothing is written. README.md beside this file explains the checks.
+
+Needs pypdf and poppler. Python 3.9 or later. Exit status: 0 done; 2 usage, input or poppler; 3 page
+spec; 4 output folder; 5 a check failed or a fault in the tool.
+
+Reading order: run() is the whole sequence; read_pdf() and check_page_tree() decide whether the file
+can be trusted; extract_single() and check_extracted() isolate one page; render_one() calls poppler.
 """
 import argparse
-import hashlib
-import html
 import fnmatch
 import glob
+import hashlib
+import html
+import logging
 import os
 import re
 import shutil
@@ -19,72 +30,56 @@ import sys
 import tempfile
 import urllib.parse
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pdf_common import ToolError as Fail, console, find_poppler, need_packages, run_tool  # noqa: E402
+
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
-DEFAULT_PDFTOPPM = "/opt/homebrew/bin/pdftoppm"
-DEFAULT_PDFINFO = "/opt/homebrew/bin/pdfinfo"
-DEFAULT_PDFTOTEXT = "/opt/homebrew/bin/pdftotext"
 MANIFEST = "manifest.tsv"
+MANIFEST_HEADER = "page\tfile\twidth_px\theight_px\tsha256\ttext_check"
 SHEET = "contact_sheet.html"
-
-
-class Fail(Exception):
-    def __init__(self, code, msg):
-        Exception.__init__(self, msg)
-        self.code = code
-        self.msg = msg
-
-
-def find_pdftoppm():
-    p = os.environ.get("PAGE_RENDER_PDFTOPPM", DEFAULT_PDFTOPPM)
-    if os.path.isfile(p) and os.access(p, os.X_OK):
-        return p
-    raise Fail(2, "pdftoppm not found at %s" % p)
+PAGES_HINT = "Write pages as numbers and ranges, such as 1-3,9, or all."
+RESAVE_HINT = "Open it in a PDF viewer, print or export it to a new PDF, and use that."
 
 
 def parse_pages(spec, total):
-    """Return sorted unique 1-based page numbers; Fail(3) on anything bad."""
+    """The pages a spec such as 1-3,9 names, sorted, once each, from 1. Fail(3) on anything bad."""
     spec = spec.strip()
     if spec.lower() == "all":
         return list(range(1, total + 1))
     if not spec:
-        raise Fail(3, "empty page spec")
+        raise Fail(3, "--pages is empty. " + PAGES_HINT)
     pages = set()
     for part in spec.split(","):
         part = part.strip()
         bits = part.split("-")
-        if len(bits) > 2 or not all(b.strip().isdigit() for b in bits):
-            raise Fail(3, "bad page spec element: %r" % part)
+        if len(bits) > 2 or not all(re.match(r"[0-9]+\Z", b.strip()) for b in bits):
+            raise Fail(3, "--pages has a part that is not a page or a range: %r. %s" % (part, PAGES_HINT))
         lo = int(bits[0])
         hi = int(bits[1]) if len(bits) == 2 else lo
         if lo < 1 or hi < lo:
-            raise Fail(3, "bad page range: %r" % part)
+            raise Fail(3, "--pages has a range that starts below 1 or runs backwards: %r. %s"
+                       % (part, PAGES_HINT))
         if hi > total:
-            raise Fail(3, "page %d out of range (document has %d pages)" % (hi, total))
+            raise Fail(3, "--pages asks for page %d, and the PDF has %d page(s)" % (hi, total))
         pages.update(range(lo, hi + 1))
     return sorted(pages)
 
 
-def poppler_tool(env, default):
-    p = os.environ.get(env, default)
-    if os.path.isfile(p) and os.access(p, os.X_OK):
-        return p
-    raise Fail(2, "%s not found at %s" % (os.path.basename(default), p))
-
-
 def pdfinfo(path, extra, what):
     """Run pdfinfo; return stdout text. Fail(2) if poppler cannot read the file."""
-    exe = poppler_tool("PAGE_RENDER_PDFINFO", DEFAULT_PDFINFO)
+    exe = find_poppler("pdfinfo")
     r = subprocess.run([exe] + extra + [path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if r.returncode != 0:
         first = (r.stderr.decode("utf-8", "replace").strip().splitlines() or ["no message"])[0]
-        raise Fail(2, "poppler cannot read the PDF (%s): %s" % (what, first))
+        raise Fail(2, "poppler cannot read the PDF (%s): %s. %s" % (what, first.rstrip("."), RESAVE_HINT))
     return r.stdout.decode("utf-8", "replace")
 
 
 def check_page_tree(reader):
     """Walk /Root /Pages with raw objects. Fail(5) on any malformed node, cycle, or /Count mismatch."""
     def bad(path):
-        return Fail(5, "malformed page tree at %s: refusing; repair the PDF first" % path)
+        return Fail(5, "malformed page tree at %s: refusing; repair the PDF first, because the page "
+                    "numbers cannot be trusted. %s" % (path, RESAVE_HINT))
 
     seen = set()
 
@@ -127,32 +122,32 @@ def check_page_tree(reader):
 
 
 def read_pdf(path):
-    """pypdf: encryption and page count only. Poppler is the authority for count and boxes."""
-    try:
-        from pypdf import PdfReader
-    except ImportError:
-        raise Fail(2, "pypdf is not installed")
-    if not os.path.isfile(path):
-        raise Fail(2, "input not found: %s" % path)
+    """Open the PDF and return (pypdf reader, page count), or refuse it.
+
+    pypdf reports encryption, the page tree and a page count; poppler must agree on the count.
+    """
+    from pypdf import PdfReader
+    if not console.debug_on():  # pypdf logs what it repairs; what matters here is checked below
+        logging.getLogger("pypdf").setLevel(logging.CRITICAL)
     try:
         reader = PdfReader(path)
         if reader.is_encrypted:
-            raise Fail(2, "PDF is encrypted: %s" % path)
+            raise Fail(2, "PDF is encrypted: %s. Save a copy that opens without a password." % path)
         check_page_tree(reader)
         pypdf_total = len(reader.pages)
     except Fail:
         raise
     except Exception as e:
-        raise Fail(2, "unreadable PDF (%s): %s" % (type(e).__name__, e))
+        raise Fail(2, "pypdf cannot read %s (%s). %s" % (path, type(e).__name__, RESAVE_HINT)) from e
     m = re.search(r"^Pages:\s+(\d+)\s*$", pdfinfo(path, [], "page count"), re.M)
     if not m:
         raise Fail(5, "pdfinfo did not report a page count")
     total = int(m.group(1))
     if pypdf_total != total:
-        raise Fail(5, "page count disagreement between pypdf (%d) and poppler (%d): refusing"
-                   % (pypdf_total, total))
+        raise Fail(5, "page count disagreement between pypdf (%d) and poppler (%d): refusing. %s"
+                   % (pypdf_total, total, RESAVE_HINT))
     if total < 1:
-        raise Fail(2, "PDF has no pages")
+        raise Fail(2, "the PDF has no pages: %s" % path)
     return reader, total
 
 
@@ -191,17 +186,14 @@ def geometry_mismatch(pypdf_g, poppler_g):
 
 
 def expected_points(g):
+    """The width and height, in points, that a page of geometry g draws at."""
     w, h = g[2] - g[0], g[3] - g[1]
     return (h, w) if g[4] % 180 == 90 else (w, h)
 
 
-def tokens(text):
-    return text.split()
-
-
 def texts_agree(a, b):
     """False only when both texts are non-empty and differ after whitespace normalisation."""
-    ta, tb = tokens(a), tokens(b)
+    ta, tb = a.split(), b.split()
     if not ta or not tb:
         return True  # image-only (or one engine saw nothing): the one-sided rule handles the latter
     return ta == tb
@@ -218,7 +210,8 @@ def empty_side(poppler_txt, pypdf_txt):
 
 
 def poppler_text(path, page):
-    exe = poppler_tool("PAGE_RENDER_PDFTOTEXT", DEFAULT_PDFTOTEXT)
+    """The text pdftotext finds on one page; empty when it finds none or cannot read the page."""
+    exe = find_poppler("pdftotext")
     r = subprocess.run([exe, "-f", str(page), "-l", str(page), path, "-"],
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else ""
@@ -231,9 +224,11 @@ def check_userunit(reader, pages):
         try:
             uu = 1.0 if uu is None else float(uu)
         except (TypeError, ValueError):
-            raise Fail(3, "page %d has an unreadable /UserUnit; refusing to render at an unknown scale" % p)
+            raise Fail(3, "page %d has an unreadable /UserUnit; refusing to render at an unknown scale. %s"
+                       % (p, RESAVE_HINT))
         if uu != 1.0:
-            raise Fail(3, "page %d has /UserUnit %g (not 1); refusing to render at a wrong scale" % (p, uu))
+            raise Fail(3, "page %d has /UserUnit %g (not 1); refusing to render at a wrong scale. %s"
+                       % (p, uu, RESAVE_HINT))
 
 
 def extract_single(reader, page, tmp):
@@ -312,6 +307,7 @@ def text_status(poppler_txt, pypdf_txt, has_annots):
 
 
 def png_dims(path):
+    """The width and height in an image's own header."""
     with open(path, "rb") as f:
         head = f.read(24)
     if len(head) < 24 or head[:8] != PNG_SIG or head[12:16] != b"IHDR":
@@ -320,6 +316,7 @@ def png_dims(path):
 
 
 def sha256(path):
+    """The file's sha256, as hex digits."""
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -327,7 +324,20 @@ def sha256(path):
     return h.hexdigest()
 
 
+def manifest_of_another_pdf(outdir, stem):
+    """True when OUTDIR's manifest lists images that this PDF's name does not explain."""
+    try:
+        with open(os.path.join(outdir, MANIFEST), encoding="utf-8") as f:
+            rows = f.read().split("\n")[1:]
+    except (OSError, UnicodeDecodeError):
+        return False
+    own = re.compile(re.escape(stem) + r"-p[0-9]{4,}\.png\Z")
+    return any(not own.match((row.split("\t") + [""])[1]) for row in rows if row)
+
+
 def prepare_outdir(outdir, stem, names, overwrite):
+    """Make OUTDIR and check it before anything is rendered. Fail(4) when this run cannot leave it
+    holding exactly its own files. Nothing in it is ever deleted."""
     try:
         os.makedirs(outdir, exist_ok=True)
         if not os.access(outdir, os.W_OK | os.X_OK):
@@ -336,7 +346,8 @@ def prepare_outdir(outdir, stem, names, overwrite):
         os.close(probe[0])
         os.unlink(probe[1])
     except OSError as e:
-        raise Fail(4, "OUTDIR not writable: %s (%s)" % (outdir, e))
+        raise Fail(4, "OUTDIR not writable: %s (%s). Give -o a folder you can write in."
+                   % (outdir, e.strerror or e)) from e
     pattern = glob.escape(stem) + "-p*.png"
     existing = [n for n in os.listdir(outdir)
                 if fnmatch.fnmatchcase(n, pattern) or n in (MANIFEST, SHEET)]
@@ -346,6 +357,9 @@ def prepare_outdir(outdir, stem, names, overwrite):
         bad = [n for n in existing if n not in wanted and n not in (MANIFEST, SHEET)]
     else:
         bad = existing
+    if overwrite and not bad and manifest_of_another_pdf(outdir, stem):
+        raise Fail(4, "OUTDIR holds the %s of another PDF, and --overwrite would replace it; nothing "
+                   "was written. Choose an empty OUTDIR" % MANIFEST)
     if bad:
         raise Fail(4, "OUTDIR already holds %d file(s) this run would not cleanly replace, e.g. %s; "
                    "nothing was deleted. Choose an empty OUTDIR%s"
@@ -363,7 +377,8 @@ def render_one(pdftoppm, pdf, page, dpi, tmp):
     err = r.stderr.decode("utf-8", "replace").strip()
     if r.returncode != 0 or err:
         first = (err.splitlines() or ["exit %d" % r.returncode])[0]
-        raise Fail(5, "pdftoppm reported a problem on page %d: %s" % (page, first))
+        raise Fail(5, "pdftoppm reported a problem on page %d: %s. No image was written, because the page may "
+                   "not be drawn as it should be. %s" % (page, first.rstrip("."), RESAVE_HINT))
     produced = sorted(n for n in os.listdir(tmp) if n.startswith("pg"))
     if produced != ["pg.png"]:
         raise Fail(5, "pdftoppm produced unexpected files for page %d: %r" % (page, produced))
@@ -371,6 +386,7 @@ def render_one(pdftoppm, pdf, page, dpi, tmp):
 
 
 def write_sheet(path, stem, rows):
+    """The contact sheet: a small picture of every page, each a link to the image beside it."""
     parts = ["<!doctype html><meta charset='utf-8'><title>%s contact sheet</title>" % html.escape(stem),
              "<style>body{font-family:sans-serif}figure{display:inline-block;margin:8px;text-align:center}"
              "img{width:220px;border:1px solid #888}</style>",
@@ -384,86 +400,109 @@ def write_sheet(path, stem, rows):
         f.write("\n".join(parts) + "\n")
 
 
+def write_manifest(path, rows, folder):
+    """One line per page; the images are in `folder`, so that each sha256 is the finished file's."""
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(MANIFEST_HEADER + "\n")
+        for page, fname, w, h, text_check in rows:
+            f.write("%d\t%s\t%d\t%d\t%s\t%s\n"
+                    % (page, fname, w, h, sha256(os.path.join(folder, fname)), text_check))
+
+
+def rendered_page(reader, pdf, page, dpi, tmp, pdftoppm):
+    """Render one page two ways and check they agree; return (image path, width, height, text check).
+
+    Fail(5) on any disagreement: between the two images, or between the image and the page's size.
+    """
+    one = extract_single(reader, page, tmp)
+    g, text_check = check_extracted(reader, page, one, pdf)
+    # The page tree is validated, so poppler's page N of the whole file is pypdf's page N: a second,
+    # independent path to the same picture.
+    full = os.path.join(tmp, "full-%04d.png" % page)
+    os.replace(render_one(pdftoppm, pdf, page, dpi, tmp), full)
+    src = render_one(pdftoppm, one, 1, dpi, tmp)
+    try:
+        same = png_pixels(src) == png_pixels(full)
+    except Exception:
+        same = False
+    os.unlink(full)
+    if not same:
+        raise Fail(5, "render mismatch on page %d: the one-page copy and the full document render "
+                   "differently, refusing. %s" % (page, RESAVE_HINT))
+    w, h = png_dims(src)
+    points = expected_points(g)
+    ew, eh = points[0] * dpi / 72.0, points[1] * dpi / 72.0
+    if abs(w - ew) > 2 or abs(h - eh) > 2:
+        raise Fail(5, "page %d is %dx%d px, expected about %.0fx%.0f; refusing. %s"
+                   % (page, w, h, ew, eh, RESAVE_HINT))
+    return src, w, h, text_check
+
+
 def run(args):
+    """Check everything that can be checked, render every page into a staging folder, then move the
+    images, the manifest and the contact sheet into OUTDIR together."""
     if not 72 <= args.dpi <= 600:
         raise Fail(2, "--dpi must be 72-600, got %d" % args.dpi)
-    pdftoppm = find_pdftoppm()
     pdf = os.path.abspath(args.input)
+    if not os.path.isfile(pdf):  # before poppler is looked for, so that a typing slip is what is reported
+        raise Fail(2, "input not found: %s. Check the path" % pdf)
+    need_packages(2, "pypdf")
+    pdftoppm = find_poppler("pdftoppm")
     reader, total = read_pdf(pdf)
-    pages = parse_pages(args.pages, total)  # all validation before any rendering
+    pages = parse_pages(args.pages, total)
     check_userunit(reader, pages)
     stem = os.path.splitext(os.path.basename(pdf))[0]
-    fnames = {p: "%s-p%04d.png" % (stem, p) for p in pages}
+    if re.search(r"[\t\r\n]", stem):
+        raise Fail(2, "the PDF's name holds a tab or a line break, which the manifest cannot list. "
+                   "Rename the file")
+    names = ["%s-p%04d.png" % (stem, p) for p in pages]
     outdir = os.path.abspath(args.output)
-    prepare_outdir(outdir, stem, list(fnames.values()) + [MANIFEST, SHEET], args.overwrite)
+    prepare_outdir(outdir, stem, names + [MANIFEST, SHEET], args.overwrite)
 
-    rows = []
-    tstat = {}
-    staged = []
     tmp = tempfile.mkdtemp(dir=outdir, prefix=".render-")
+    done = os.path.join(tmp, "done")  # apart from the working files, whose names could clash
     try:
-        for p in pages:
-            one = extract_single(reader, p, tmp)
-            g, tstatus = check_extracted(reader, p, one, pdf)
-            tstat[p] = tstatus
-            # second, independent path: the tree is validated, so poppler's page p of the FULL file is pypdf's page p
-            full = os.path.join(tmp, "full-%04d.png" % p)
-            os.replace(render_one(pdftoppm, pdf, p, args.dpi, tmp), full)
-            src = render_one(pdftoppm, one, 1, args.dpi, tmp)
-            try:
-                same = png_pixels(src) == png_pixels(full)
-            except Exception:
-                same = False
-            if not same:
-                raise Fail(5, "render mismatch on page %d: the one-page copy and the full document render "
-                           "differently, refusing" % p)
-            w, h = png_dims(src)
-            sw, sh = expected_points(g)
-            ew, eh = sw * args.dpi / 72.0, sh * args.dpi / 72.0
-            if abs(w - ew) > 2 or abs(h - eh) > 2:
-                raise Fail(5, "page %d is %dx%d px, expected about %.0fx%.0f" % (p, w, h, ew, eh))
-            keep = os.path.join(tmp, "keep-%04d.png" % p)
-            os.replace(src, keep)
-            staged.append((p, keep))
-            rows.append((p, fnames[p], w, h))
-        for p, keep in staged:  # commit only after every page passed
-            os.replace(keep, os.path.join(outdir, fnames[p]))
+        os.mkdir(done)
+        rows = []
+        for page, name in zip(pages, names):
+            src, w, h, text_check = rendered_page(reader, pdf, page, args.dpi, tmp, pdftoppm)
+            os.replace(src, os.path.join(done, name))
+            rows.append((page, name, w, h, text_check))
+        write_manifest(os.path.join(done, MANIFEST), rows, done)
+        write_sheet(os.path.join(done, SHEET), stem, [row[:4] for row in rows])
+        for name in names + [MANIFEST, SHEET]:  # only after every page passed and both lists exist
+            os.replace(os.path.join(done, name), os.path.join(outdir, name))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    # count check before success: exactly one valid PNG per requested page, no extras
-    present = sorted(n for n in os.listdir(outdir)
-                     if n.startswith(stem + "-p") and n.endswith(".png") and n in set(fnames.values()))
-    if len(rows) != len(pages) or present != sorted(fnames.values()):
+    # Before success is printed: exactly the requested images are there.
+    present = [n for n in os.listdir(outdir) if n in set(names)]
+    if len(present) != len(pages):
         raise Fail(5, "count mismatch: requested %d, rendered %d" % (len(pages), len(present)))
-
-    with open(os.path.join(outdir, MANIFEST), "w", encoding="utf-8") as f:
-        f.write("page\tfile\twidth_px\theight_px\tsha256\ttext_check\n")
-        for p, fname, w, h in rows:
-            f.write("%d\t%s\t%d\t%d\t%s\t%s\n" % (p, fname, w, h, sha256(os.path.join(outdir, fname)), tstat[p]))
-    write_sheet(os.path.join(outdir, SHEET), stem, rows)
-    print("OK: rendered %d of %d page(s) at %d dpi -> %s" % (len(rows), total, args.dpi, outdir))
-    print("pages: %s" % ",".join(str(r[0]) for r in rows))
-    print("manifest: %s\ncontact sheet: %s" % (os.path.join(outdir, MANIFEST), os.path.join(outdir, SHEET)))
+    console.write("stdout", (
+        "OK: rendered %d of %d page(s) at %d dpi -> %s\npages: %s\nmanifest: %s\ncontact sheet: %s\n"
+        % (len(rows), total, args.dpi, outdir, ",".join(str(p) for p in pages),
+           os.path.join(outdir, MANIFEST), os.path.join(outdir, SHEET))))
     return 0
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Render PDF pages to PNG with contact sheet and manifest.")
-    ap.add_argument("input")
-    ap.add_argument("--pages", required=True, help="e.g. 1-3,9 or all (1-based)")
-    ap.add_argument("--dpi", type=int, default=200)
-    ap.add_argument("-o", "--output", required=True)
-    ap.add_argument("--overwrite", action="store_true")
-    try:
-        args = ap.parse_args(argv)  # argparse exits 2 on usage errors
-        return run(args)
-    except Fail as e:
-        print("page_render: error: %s" % e.msg, file=sys.stderr)
-        return e.code
-    except Exception as e:  # fail closed
-        print("page_render: unexpected error: %s: %s" % (type(e).__name__, e), file=sys.stderr)
-        return 5
+    """Read the command line, run the tool, and return its exit status."""
+    ap = argparse.ArgumentParser(
+        prog="page_render.py",
+        description="Render chosen pages of a PDF to PNG images, with a contact sheet and a manifest.",
+        epilog="Exit status: 0 done; 2 usage, input or poppler; 3 page spec; 4 output folder; 5 a check "
+               "failed or a fault in the tool. The checks are explained in pdf/page-render/README.md.")
+    ap.add_argument("input", metavar="INPUT.pdf", help="the PDF to read; it is never changed")
+    ap.add_argument("--pages", required=True, help="pages to render, from 1: numbers and ranges such as "
+                    "1-3,9, or all")
+    ap.add_argument("--dpi", type=int, default=200, help="72 to 600 (default %(default)s)")
+    ap.add_argument("-o", "--output", required=True, metavar="OUTDIR",
+                    help="the folder to write in; it is made if it does not exist")
+    ap.add_argument("--overwrite", action="store_true",
+                    help="replace the files of an earlier run for the same PDF and pages")
+    args = ap.parse_args(argv)  # argparse prints usage errors and exits 2
+    return run_tool("page_render", lambda: run(args), "the run did not finish")
 
 
 if __name__ == "__main__":

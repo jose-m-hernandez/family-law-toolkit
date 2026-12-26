@@ -14,6 +14,10 @@ It never prints a matched string, only the entry's number. It proves the
 matcher works on every run by finding a canary entry in a temp file first.
 
 Exit status: 0 clean, 1 hit, 2 could not run.
+
+The owner runs it from their own machine, with BARRED_STRINGS_PATH naming a list outside the
+repository. CI does not run it (docs/decisions/2026-12-12-ci-holds-no-private-list.md). The code
+that reads GitHub's variables is from when it did. docs/barred-strings-scan.md is the guide.
 """
 
 import json
@@ -108,6 +112,7 @@ def fold(text):
 
 
 def is_canary(folded_entry):
+    """True for a folded entry that is barred-strings-canary- and at least 8 letters or digits."""
     if not folded_entry.startswith(CANARY_PREFIX):
         return False
     tail = folded_entry[len(CANARY_PREFIX):]
@@ -158,6 +163,7 @@ def is_boundary_char(ch):
 
 
 def _word_match(folded_text, entry):
+    """True when entry stands somewhere in the text with no letter or digit against either side."""
     start = folded_text.find(entry)
     while start != -1:
         end = start + len(entry)
@@ -170,6 +176,7 @@ def _word_match(folded_text, entry):
 
 
 def find_hits(text, folded_entries, word_flags=None):
+    """The numbers, from 1, of the entries found in text. word_flags marks the whole-word ones."""
     folded_text = fold(text)
     if word_flags is None:
         word_flags = [False] * len(folded_entries)
@@ -195,6 +202,7 @@ def printable(text):
 
 
 def _git(repo, args, data=None, check=True):
+    """Run git in repo and return the finished process; GitError when it fails and check is set."""
     proc = subprocess.run(
         ["git", "-C", repo] + list(args),
         input=data,
@@ -207,6 +215,7 @@ def _git(repo, args, data=None, check=True):
 
 
 def _inside(path, top):
+    """True when path is top or lies under it, after links are resolved."""
     path = os.path.realpath(path)
     top = os.path.realpath(top)
     return path == top or path.startswith(top.rstrip(os.sep) + os.sep)
@@ -362,11 +371,13 @@ def scan_repo(repo, folded_entries, branch, word_flags=None):
 
 
 def _toplevel(repo):
+    """The root folder of the repository's working tree."""
     out = _git(repo, ["rev-parse", "--show-toplevel"]).stdout
     return out.decode("utf-8").rstrip("\n")
 
 
 def _check_fork(environ):
+    """Fail for a pull request from a fork, which is never given the list."""
     if environ.get("GITHUB_EVENT_NAME") != "pull_request":
         return
     with open(environ.get("GITHUB_EVENT_PATH"), encoding="utf-8") as handle:
@@ -378,6 +389,7 @@ def _check_fork(environ):
 
 
 def _get_list(environ, ci_mode, top):
+    """The (entry, word flag) pairs from the one place the list was given in, or a Failure."""
     from_file = environ.get("BARRED_STRINGS_PATH") or ""
     from_env = environ.get("BARRED_STRINGS") or ""
     if ci_mode:
@@ -405,6 +417,7 @@ def _get_list(environ, ci_mode, top):
 
 
 def _self_test(entries, folded, top):
+    """Prove, before anything is scanned, that the matcher finds the canary, also as a whole word."""
     fd, path = tempfile.mkstemp()
     try:
         if _inside(path, top):
@@ -428,6 +441,7 @@ def _self_test(entries, folded, top):
 
 
 def _branch_name(environ, ci_mode, repo):
+    """The branch being scanned. A commit checked out without a branch is a Failure."""
     if ci_mode:
         if environ.get("GITHUB_EVENT_NAME") == "pull_request":
             name = environ.get("GITHUB_HEAD_REF") or ""
@@ -442,6 +456,7 @@ def _branch_name(environ, ci_mode, repo):
 
 
 def _run(argv, environ):
+    """The whole scan, in order. Returns 0 or 1; every other end is an exception."""
     repo = "."
     if argv == []:
         pass
@@ -479,6 +494,7 @@ def _run(argv, environ):
 
 
 def main(argv, environ):
+    """Run the scan and return the exit status. Whatever goes wrong, it is 2 and never 0."""
     try:
         return _run(argv, environ)
     except (Failure, ListError) as err:

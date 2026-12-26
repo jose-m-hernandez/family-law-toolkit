@@ -6,6 +6,11 @@ The calculator's formula follows this text and no other source. Where the text
 is silent, the report labels the toolkit's own reading. The minimum wage is a
 number the person enters.
 
+The figures printed in the section (the K table, the multipliers and the 40 hours
+by 52 weeks) are copied into `family_law_toolkit/support/statute.py`, and
+`tests/test_statute.py` reads them out of `fc4055.txt` and compares. What to do
+when the section changes is in `docs/architecture.md`.
+
 ## Where it comes from
 
 The Legislature's bulk data at downloads.leginfo.legislature.ca.gov: file

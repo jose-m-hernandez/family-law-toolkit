@@ -9,4 +9,5 @@ args = sys.argv[1:]
 for i in range(len(args) - 1):
     if args[i] in ("-f", "-l"):
         args[i + 1] = str(int(args[i + 1]) + 1)
-os.execv("/opt/homebrew/bin/pdftoppm", ["/opt/homebrew/bin/pdftoppm"] + args)
+real = os.environ["REAL_PDFTOPPM"]  # set by run() in test_page_render.py
+os.execv(real, [real] + args)
