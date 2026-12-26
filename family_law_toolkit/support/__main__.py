@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Jose Miguel Hernandez
-"""Command line: python3 -m family_law_toolkit.support --a-ndi ... (five flags required, six optional).
+"""Command line: python3 -m family_law_toolkit.support --a-ndi ... (five flags required, seven optional).
 
 This file turns flags into the inputs of guideline.compute() and additional.compute_additional(),
 and their errors into sentences about the flags the person typed. It does no arithmetic and writes
@@ -19,13 +19,15 @@ from family_law_toolkit.support.additional import (
 )
 from family_law_toolkit.support.amounts import InputError, parse_amount, parse_percent
 from family_law_toolkit.support.guideline import compute
-from family_law_toolkit.support.report import render_report
+from family_law_toolkit.support.report import render_markdown, render_report
 
 _PROG = "python3 -m family_law_toolkit.support"
 _UNFINISHED = "no report was printed"
 _FLAG_SHAPE = re.compile(r"--[A-Za-z]+(?:-[A-Za-z]+)*\Z")
 
-# Each input's name in compute() and compute_additional(), and the flag that gives it.
+# Each input's name in compute() and compute_additional(), and the flag that gives it. "format" is
+# not an input (it only picks the layout); it is here so that a repeat or a bad value is refused
+# the same way as for any other flag.
 _FLAG_FOR_NAME = {
     "a_ndi": "--a-ndi",
     "b_ndi": "--b-ndi",
@@ -38,7 +40,11 @@ _FLAG_FOR_NAME = {
     "a_adjusted_ndi": "--a-adjusted-ndi",
     "b_adjusted_ndi": "--b-adjusted-ndi",
     "a_cost_share_percent": "--a-cost-share-percent",
+    "format": "--format",
 }
+# The layouts --format accepts. Only the names are kept here: the renderer is chosen where the
+# report is printed (in _run), so a renderer swapped at run time is the one that runs.
+_LAYOUTS = ("text", "markdown")
 _REQUIRED = ("a_ndi", "b_ndi", "a_time_percent", "children", "minimum_wage_hourly")
 
 # The inputs of the additional child support section, in the order their values are checked.
@@ -66,7 +72,7 @@ usage: python3 -m family_law_toolkit.support --a-ndi AMOUNT --b-ndi AMOUNT
        --minimum-wage-hourly AMOUNT [--same-time-sharing-arrangement yes|no]
        [--childcare-monthly AMOUNT] [--uninsured-health-monthly AMOUNT]
        [--a-adjusted-ndi AMOUNT --b-adjusted-ndi AMOUNT]
-       [--a-cost-share-percent PERCENT]
+       [--a-cost-share-percent PERCENT] [--format text|markdown]
 
 Guideline child support (California Family Code section 4055)
 Educational; not legal advice; not certified for court filing; consult counsel.
@@ -87,6 +93,9 @@ Optional:
   --same-time-sharing-arrangement yes|no
       All children share one time-sharing arrangement
       It has an effect only with two or more children.
+  --format text|markdown
+      How the report is printed. The default is text. Both carry the same
+      figures and the same notes.
 Additional child support (optional):
   --childcare-monthly AMOUNT
       FC 4062(a)(1) names:
@@ -146,7 +155,7 @@ Example with costs, with invented numbers:
 
 
 def _build_parser():
-    """The eleven options. Each is `append`, so that a flag given twice can be seen and refused."""
+    """The twelve options. Each is `append`, so that a flag given twice can be seen and refused."""
     parser = console.OneLineParser(prog=_PROG, allow_abbrev=False, add_help=False)
     for name, flag in _FLAG_FOR_NAME.items():
         parser.add_argument(
@@ -269,6 +278,9 @@ def _run(arguments):
         console.write("stdout", _HELP_TEXT + "\n")
         return 0
     values = _single_values(_parse(arguments))
+    layout = "text" if values["format"] is None else values["format"]
+    if layout not in _LAYOUTS:  # not repeated back: a value typed here by mistake can be an amount
+        raise console.UsageError("--format must be text or markdown")
     try:
         extra = _additional_values(values)
         refusal = _combination_refusal(extra)
@@ -289,7 +301,8 @@ def _run(arguments):
         raise _input_problem(error) from error
     except AdditionalSupportRefused as error:
         raise console.UsageError(str(error)) from error
-    console.write("stdout", render_report(result) + "\n")
+    render = render_markdown if layout == "markdown" else render_report
+    console.write("stdout", render(result) + "\n")
     return 0
 
 

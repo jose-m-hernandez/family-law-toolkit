@@ -677,10 +677,11 @@ class ReportTests(unittest.TestCase):
             flags,
             ["--a-adjusted-ndi", "--a-cost-share-percent", "--a-ndi",
              "--a-time-percent", "--b-adjusted-ndi", "--b-ndi",
-             "--childcare-monthly", "--children", "--minimum-wage-hourly",
+             "--childcare-monthly", "--children", "--format", "--minimum-wage-hourly",
              "--same-time-sharing-arrangement", "--uninsured-health-monthly"],
         )
-        # No environment variable is consulted by the report or the command line.
+        # --format changes the layout only: the identity line still opens every page
+        # in both layouts (test_markdown_report). No environment variable is consulted.
         for module in (report, cli_main):
             source = Path(module.__file__).read_text(encoding="utf-8")
             self.assertNotIn("environ", source)
@@ -1121,9 +1122,10 @@ class AllocationReportTests(unittest.TestCase):
                     self.assertEqual(group["per_child"], [0, 0])
 
     # Renamed from ...exactly_six_options_one_optional: the additional-child-support
-    # build added five optional options (all required=False), so the parser has
-    # eleven, five required and six optional.
-    def test_14_parser_has_exactly_eleven_options_six_optional(self):  # test 14
+    # build added five optional options (all required=False), and --format added
+    # one more. So the parser has twelve: five required, seven optional. The six
+    # optional inputs are unchanged; --format is not an input.
+    def test_14_parser_has_exactly_twelve_options_seven_optional(self):  # test 14
         parser = cli_main._build_parser()
         self.assertFalse(parser.add_help)
         options = {}
@@ -1134,12 +1136,13 @@ class AllocationReportTests(unittest.TestCase):
             sorted(options),
             ["--a-adjusted-ndi", "--a-cost-share-percent", "--a-ndi",
              "--a-time-percent", "--b-adjusted-ndi", "--b-ndi",
-             "--childcare-monthly", "--children", "--minimum-wage-hourly", FLAG,
-             "--uninsured-health-monthly"],
+             "--childcare-monthly", "--children", "--format",
+             "--minimum-wage-hourly", FLAG, "--uninsured-health-monthly"],
         )
         optional = {
             FLAG, "--childcare-monthly", "--uninsured-health-monthly",
             "--a-adjusted-ndi", "--b-adjusted-ndi", "--a-cost-share-percent",
+            "--format",
         }
         for name, action in options.items():
             if name == FLAG:

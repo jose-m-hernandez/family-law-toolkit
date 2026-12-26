@@ -33,6 +33,16 @@ K_ROWS = (
     (None, Fraction("0.12"), Fraction(0), Fraction(1200)),
 )
 
+# The range each row of K_ROWS prints in FC 4055(b)(3), in the statute's words. The report quotes
+# one when a total falls between two of them, because the ranges are in whole dollars.
+K_PRINTED_RANGES = (
+    "$0–2,900",
+    "$2,901–5,000",
+    "$5,001–10,000",
+    "$10,001–15,000",
+    "Over $15,000",
+)
+
 # FC 4055(b)(4), by number of children. The table starts at two; one child has no multiplier.
 MULTIPLIERS = {
     1: Fraction(1),

@@ -24,6 +24,7 @@ from family_law_toolkit.support.amounts import (  # noqa: F401  (the four printe
 )
 from family_law_toolkit.support.statute import (
     HOURS_PER_WEEK,
+    K_PRINTED_RANGES,
     K_ROWS,
     MONTHS_PER_YEAR,
     MULTIPLIERS,
@@ -145,6 +146,26 @@ def row_fraction(row, tn):
     return value
 
 
+def k_for(row, tn, h_percent):
+    """K of FC 4055(b)(3) for one table row: (1 + H%) up to 50 percent, (2 - H%) above, times the row fraction."""
+    h_fraction = h_percent / 100
+    time_factor = 1 + h_fraction if h_percent <= 50 else 2 - h_fraction
+    return time_factor * row_fraction(row, tn)
+
+
+def k_table_gap(result):
+    """(printed range of the row used, K the other row gives) when TN is in neither range, else None.
+
+    The ranges are printed in whole dollars, so a total such as 2,900.50 falls between two of
+    them. The row used is the higher one (reading R3); the other is the one below. "Over $15,000"
+    follows $10,001-15,000 with no gap.
+    """
+    row = result.k_row
+    if row not in (2, 3, 4) or result.tn >= K_ROWS[row - 2][0] + 1:
+        return None
+    return K_PRINTED_RANGES[row - 1], k_for(row - 1, result.tn, result.h_percent)
+
+
 def low_income_threshold(minimum_wage_hourly):
     """Monthly full-time minimum-wage income (FC 4055(b)(7); readings R1, R2)."""
     return (
@@ -215,10 +236,9 @@ def compute(
     h_percent = a_time if high_earner == "A" else 100 - a_time
     h_fraction = h_percent / 100
 
-    # FC 4055(b)(3): K = (1 + H%) up to 50 percent, (2 - H%) above, times the row fraction.
+    # FC 4055(b)(3): the row for TN, and K on that row.
     k_row = k_row_for(tn)
-    time_factor = 1 + h_fraction if h_percent <= 50 else 2 - h_fraction
-    k = time_factor * row_fraction(k_row, tn)
+    k = k_for(k_row, tn, h_percent)
 
     # FC 4055(a): CS = K[HN - (H%)(TN)].
     cs_formula = k * (hn - h_fraction * tn)

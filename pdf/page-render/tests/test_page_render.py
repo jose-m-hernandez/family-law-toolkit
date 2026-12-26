@@ -333,7 +333,7 @@ class ReviewFixTests(unittest.TestCase):
     def test_fix6_contact_sheet_links_resolve(self):
         from html.parser import HTMLParser
         from urllib.parse import unquote, urlsplit
-        pdf = fixture("same.pdf", self.tmp, "Exhibit #3 50%.pdf")
+        pdf = fixture("same.pdf", self.tmp, "Section #3 50%.pdf")
         code, _, err = run(pdf, "--pages", "1-2", "--dpi", "72", "-o", self.out)
         self.assertEqual(code, 0, err)
         found = []

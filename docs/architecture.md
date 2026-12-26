@@ -34,7 +34,7 @@ console.py             writing output, reporting a failure       pages.py       
 
 Three habits hold it together:
 
-- **Arithmetic never prints, and printing never calculates.** `guideline.compute()` and `additional.compute_additional()` return frozen results. `report.render_report()` is the only way to make report text, and it has no option that drops the label or the notes.
+- **Arithmetic never prints, and printing never calculates.** `guideline.compute()` and `additional.compute_additional()` return frozen results. `report.render_report()` (text) and `report.render_markdown()` (`--format markdown`) are the only ways to make a report; they print one list of lines, and neither has an option that drops the label or the notes.
 - **Numbers are exact until they are shown.** Every amount is a `fractions.Fraction`. Rounding is done once, for display, half up. No float is used in the calculator.
 - **The arithmetic does not know about flags.** `compute()` raises `InputError`, which names its own parameters. `__main__.py` puts the flag names in.
 

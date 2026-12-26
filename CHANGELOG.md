@@ -8,6 +8,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `support --format markdown` prints the same report in Markdown, with the figures in tables. The text report stays the default.
+- Every `support` report now says, directly under the support amount, that it is the formula amount only. The closing note of the additional-costs section is reworded to match. No figure changes.
+- When the total net disposable income falls between two printed rows of the K table, `support` now says which row it used and the K the other row gives. The row used is the same as before; `docs/sources/README.md` says that it is the tool's choice.
+- The README says that the hourly wage in its examples is made up and where to find the real one, and shows `--weekday 2`.
 - Every tool says what was wrong, which flag, file or line it was, and what to do next. With `FAMILY_LAW_TOOLKIT_DEBUG=1` in the environment, a failure also prints where in the code it happened; those lines never hold what you typed. See `docs/decisions/2026-12-25-every-tool-explains-a-failure-the-same-way.md`.
 - `support` names a flag it does not know and the nearest one it does, such as `--a-ndi` for `--a-nid`. It no longer prints a value it refused, whether that stood beside an unknown flag, ran into a flag, or followed `--same-time-sharing-arrangement`.
 - `support` says how to write a number it refused: take out the comma, the dollar sign or the percent sign, use fewer decimals, and so on. It never repeats the number.
@@ -20,6 +24,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- With two or more weekdays, `nth-week.js` now says that each one is counted by itself, in place of the definition line. One weekday prints as before, and no date changes.
+- Wording: the compare spec, one PDF README line and some PDF test fixture names use plainer, more generic terms; no behaviour change.
 - `support` refuses a flag given twice, except `--a-time-percent`. Before, it kept the last value without a word.
 - `support` takes only plain digits. Before, it read `9_500`, `1e4` and digits of other scripts as numbers.
 - page-render's `--overwrite` refuses a folder that holds another PDF's manifest. Before, it replaced that manifest.
