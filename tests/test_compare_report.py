@@ -19,7 +19,7 @@ from tests.compare_support import (
     spec_detail_lines, spec_identity_line, spec_listed_phrases, spec_notes,
 )
 
-EDUCATIONAL = "Educational; not legal advice; not certified for court filing; consult counsel."
+EDUCATIONAL = "Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney."
 NOT_CERTIFIED_SENTENCE = "The report is not a certified comparison and is not a court record."
 
 

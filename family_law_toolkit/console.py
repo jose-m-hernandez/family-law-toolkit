@@ -24,7 +24,7 @@ import traceback
 
 from family_law_toolkit import TOOLKIT_NAME, __version__
 
-EDUCATIONAL_LINE = "Educational; not legal advice; not certified for court filing; consult counsel."
+EDUCATIONAL_LINE = "Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney."
 HELP_POINTER = "Run with --help to see what each flag means."
 DEBUG_VARIABLE = "FAMILY_LAW_TOOLKIT_DEBUG"
 ISSUES_URL = "https://github.com/jose-m-hernandez/family-law-toolkit/issues"

@@ -110,7 +110,7 @@ describe('dates do not depend on the time zone', () => {
 });
 
 describe('nth-week CLI', () => {
-  const LABEL = 'Educational; not legal advice; not certified for court filing; consult counsel.';
+  const LABEL = 'Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney.';
   const HEADING =
     '5th week counter (weeks numbered from the first week that contains the anchor weekday)';
   const MISSING =

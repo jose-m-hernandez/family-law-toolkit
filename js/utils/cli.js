@@ -17,7 +17,7 @@
 const path = require('path');
 const { nameToOrdinal } = require('./date');
 
-const LABEL = 'Educational; not legal advice; not certified for court filing; consult counsel.';
+const LABEL = 'Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney.';
 const DEBUG_VARIABLE = 'FAMILY_LAW_TOOLKIT_DEBUG';
 const ISSUES_URL = 'https://github.com/jose-m-hernandez/family-law-toolkit/issues';
 const ROOT = path.resolve(__dirname, '..', '..');

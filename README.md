@@ -1,7 +1,9 @@
 # family-law-toolkit
 
 Command-line tools for people working with California family-law documents: a parent handling their own case, or someone helping one, who can type a command in a terminal. They do arithmetic, compare text and count weeks. They do not give advice, and they do not say what a court will order.
-Educational; not legal advice; not certified for court filing; consult counsel.
+Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney.
+
+California Family Code section 3830(a) bars a court from using computer software to assist in determining child or spousal support unless the software conforms to Judicial Council rules of court. This toolkit is not certified.
 
 Version 0.2.0. There are six tools:
 
@@ -89,7 +91,9 @@ With the numbers above, the report reads:
     You enter the share of time yourself. The default-proceeding rule (FC 4055(b)(6)) is not applied.
     The per-child allocation (FC 4055(b)(8)) is shown only if you add --same-time-sharing-arrangement yes. It does not apply when the children have different time-sharing arrangements.
 
-    This report is arithmetic on the figures you entered. It is not legal advice.
+    California Family Code section 3830(a) bars a court from using computer software to assist in determining child or spousal support unless the software conforms to Judicial Council rules of court. This toolkit is not certified.
+
+    This report is arithmetic on the figures you entered. It is not legal advice and is not a substitute for the advice of an attorney.
 
 The 21.00 in this example is made up. For a real calculation use the California state minimum wage for the date you are calculating for, from the Department of Industrial Relations (dir.ca.gov). Section 4055(b)(7) uses the state rate set under Labor Code section 1182.12, not a higher city or county rate.
 
@@ -160,7 +164,9 @@ For help working out the figures for your own case, you can ask a lawyer, your c
 >
 > The per-child allocation (FC 4055(b)(8)) is shown only if you add --same-time-sharing-arrangement yes. It does not apply when the children have different time-sharing arrangements.
 >
-> This report is arithmetic on the figures you entered. It is not legal advice.
+> California Family Code section 3830(a) bars a court from using computer software to assist in determining child or spousal support unless the software conforms to Judicial Council rules of court. This toolkit is not certified.
+>
+> This report is arithmetic on the figures you entered. It is not legal advice and is not a substitute for the advice of an attorney.
 
 ### Adding costs on top of guideline support
 
@@ -212,7 +218,7 @@ For the two example letters, the exit status is 1 and the report is:
     family-law-toolkit v0.2.0 — not certified for court filing
 
     Comparison of two text files
-    Educational; not legal advice; not certified for court filing; consult counsel.
+    Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney.
 
     Files
       Old (--old): docs/examples/letter-a.txt
@@ -359,7 +365,7 @@ Week 1 can start in the month before, as it does here.
 | `--grid` | Adds the month as a grid. Days outside the numbered weeks sit on rows with no number. |
 | `--help` | Shows all of this. It names the file `week-calendar.js`; from the repository root the path is `js/week-calendar.js`. |
 
-A date prints the same on a computer in any time zone. Like the counter above, the command writes one line to standard error before anything else, on every run: `Educational; not legal advice; not certified for court filing; consult counsel.`
+A date prints the same on a computer in any time zone. Like the counter above, the command writes one line to standard error before anything else, on every run: `Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney.`
 
 ## PDF tools (optional)
 
@@ -439,6 +445,8 @@ A command that cannot go ahead prints what is wrong and what to do next on stand
 Copyright (c) 2026 Jose Miguel Hernandez. Licensed under the GNU Affero General Public License v3.0 or later (see [LICENSE](LICENSE)). Any copying, modification or distribution beyond what that licence permits requires the copyright holder's prior written permission.
 
 A commercial licence is available from the copyright holder.
+
+California Family Code section 3830(a) bars a court from using computer software to assist in determining child or spousal support unless the software conforms to Judicial Council rules of court. This toolkit is not certified.
 
 ## Development
 

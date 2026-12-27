@@ -93,7 +93,13 @@ FLAG = "--same-time-sharing-arrangement"
 HEADING_OLD = "Guideline child support, step 1 (California Family Code section 4055)"
 HEADING_NEW = "Guideline child support (California Family Code section 4055)"
 CLOSING_LINE_TEXT = (
-    "This report is arithmetic on the figures you entered. It is not legal advice."
+    "This report is arithmetic on the figures you entered. It is not legal advice "
+    "and is not a substitute for the advice of an attorney."
+)
+UNCERTIFIED_LINE_TEXT = (
+    "California Family Code section 3830(a) bars a court from using computer software to "
+    "assist in determining child or spousal support unless the software conforms to "
+    "Judicial Council rules of court. This toolkit is not certified."
 )
 REST_HEADING_LINE = "Additional child support (FC 4062)"
 REST_TEXT_LINE = (
@@ -351,7 +357,8 @@ class ReportTests(unittest.TestCase):
                 self.assertEqual(
                     lines[lines.index(heading) + 1],
                     "Educational; not legal advice; not certified for court filing;"
-                    " consult counsel.",
+                    " consult counsel. This tool is educational and is not a substitute"
+                    " for the advice of an attorney.",
                 )
                 outputs.append(done.stdout)
         self.assertEqual(outputs[0], outputs[1])
@@ -384,7 +391,8 @@ class ReportTests(unittest.TestCase):
         expected = (
             "Guideline child support (California Family Code section 4055)",
             "Educational; not legal advice; not certified for court filing;"
-            " consult counsel.",
+            " consult counsel. This tool is educational and is not a substitute"
+            " for the advice of an attorney.",
             "Parent A net disposable income",
             "Parent B net disposable income",
             "Parent A's share of time",
@@ -415,10 +423,12 @@ class ReportTests(unittest.TestCase):
         for word in FORBIDDEN_WORDS:
             with self.subTest(word=word):
                 self.assertNotIn(word, text.lower())
+        # Two lines run long on purpose: the one-line notice and the example command.
         long_lines = [line for line in text.split("\n") if len(line) > 79]
-        self.assertEqual(len(long_lines), 1, long_lines)
+        self.assertEqual(len(long_lines), 2, long_lines)
+        self.assertTrue(long_lines[0].startswith("Educational; not legal advice;"))
         self.assertTrue(
-            long_lines[0].startswith("    python3 -m family_law_toolkit.support --a-ndi")
+            long_lines[1].startswith("    python3 -m family_law_toolkit.support --a-ndi")
         )
 
     def test_cli_usage_errors_point_to_help(self):
@@ -1026,7 +1036,8 @@ class AllocationReportTests(unittest.TestCase):
                 done = run_cli(*cli_args(case))
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertEqual(lines[-1], "")  # the fixture ends with a newline
-                lines[-1:] = ["", CLOSING_LINE_TEXT, ""]  # the closing line
+                # the FC 3830(a) line, then the closing line
+                lines[-1:] = ["", UNCERTIFIED_LINE_TEXT, "", CLOSING_LINE_TEXT, ""]
                 self.assertEqual(done.stdout, "\n".join(lines))
 
     def test_13_i_ii_no_negative_and_every_exact_amount_positive(self):  # test 13 (i), (ii)

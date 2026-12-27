@@ -40,7 +40,14 @@ IDENTITY_LINE = (
     + " — not certified for court filing; not affiliated with DissoMaster or XSpouse"
 )
 CLOSING_LINE = (
-    "This report is arithmetic on the figures you entered. It is not legal advice."
+    "This report is arithmetic on the figures you entered. It is not legal advice "
+    "and is not a substitute for the advice of an attorney."
+)
+# Printed on every report, above the closing line. Reviewed wording: change it only with a new review.
+UNCERTIFIED_LINE = (
+    "California Family Code section 3830(a) bars a court from using computer software to "
+    "assist in determining child or spousal support unless the software conforms to "
+    "Judicial Council rules of court. This toolkit is not certified."
 )
 TABLE_HEADER = "| Line | Value | Section |"
 TABLE_RULE = "|---|---|---|"
@@ -474,7 +481,7 @@ def _body(result):
         elif shown is None:
             body.append(NOTE_PER_CHILD_NO_PAYER)
     body += _additional_notes(result)
-    body += ["", CLOSING_LINE]
+    body += ["", UNCERTIFIED_LINE, "", CLOSING_LINE]
     return body
 
 

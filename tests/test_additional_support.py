@@ -20,7 +20,7 @@ from family_law_toolkit.support.report import (
     NOTE_NDI,
     NOTE_TIME_SHARE,
 )
-from tests.test_report import run_cli
+from tests.test_report import UNCERTIFIED_LINE_TEXT, run_cli
 
 # ---------------------------------------------------------------------------
 # The oracle: FC 4055 for one child, and the FC 4061 split. Fractions only.
@@ -611,7 +611,9 @@ class AdditionalSupportTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         closing = with_adjusted.index(CLOSING_LINE)
         self.assertEqual(with_adjusted[closing - 1], "")
-        self.assertEqual(with_adjusted[closing - 2], N4)
+        self.assertEqual(with_adjusted[closing - 2], UNCERTIFIED_LINE_TEXT)
+        self.assertEqual(with_adjusted[closing - 3], "")
+        self.assertEqual(with_adjusted[closing - 4], N4)
         with_share = ok(*AO1, *costs("600.00"), "--a-cost-share-percent", "50")
         self.assertEqual(with_share.count(N1), 0)
         for note in (N2, N3, N4):

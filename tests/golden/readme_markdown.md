@@ -50,4 +50,6 @@ You enter the share of time yourself. The default-proceeding rule (FC 4055(b)(6)
 
 The per-child allocation (FC 4055(b)(8)) is shown only if you add --same-time-sharing-arrangement yes. It does not apply when the children have different time-sharing arrangements.
 
-This report is arithmetic on the figures you entered. It is not legal advice.
+California Family Code section 3830(a) bars a court from using computer software to assist in determining child or spousal support unless the software conforms to Judicial Council rules of court. This toolkit is not certified.
+
+This report is arithmetic on the figures you entered. It is not legal advice and is not a substitute for the advice of an attorney.
