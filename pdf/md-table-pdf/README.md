@@ -13,6 +13,7 @@ From the repository root, with the `python` of the environment that holds the pa
 | Option | What it takes |
 |---|---|
 | `-o`, `--output` | The PDF to write. It can also be the second argument, if it ends in `.pdf`; give it one way, not both. Without it, the PDF goes beside the input, with the same name. |
+| `--overwrite` | Replace an existing output PDF. Without it, a file that is already there is left as it is, whether you named it with `-o` or it has the input's name. |
 | `--title` | A title above the first block, and in the PDF's details. |
 | `--font-size` | 4 to 30 points. The default is 9. |
 | `--markup` | Draw `**bold**` and `` `code` `` as bold and as typewriter text. Without it, everything prints as it was typed. |
@@ -31,7 +32,7 @@ The font decides which characters can be printed. Arial Unicode has the most. Pl
 | Exit status | What happened |
 |---|---|
 | 0 | The PDF was written. |
-| 2 | The command line, an input that is missing or not UTF-8, an input with no table, or an output that is the input itself. |
+| 2 | The command line, an input that is missing or not UTF-8, an input with no table, an output that is the input itself, or an output that already exists (without `--overwrite`). |
 | 3 | The input cannot be drawn as it stands. The message starts with the file and line. |
 | 4 | The output cannot be written. |
 | 5 | No font or package, a table row taller than a page, the read-back failed, or there is a fault in the tool. |
@@ -44,6 +45,8 @@ Exit status 3 covers these:
 - a row, or the separator row, with a different number of cells from the header;
 - a second separator row inside a table (put a blank line between two tables);
 - a line that starts with `|` and belongs to no table, for example after a blank line inside one;
+- a line with a `|`, outside any table, above what looks like a mistyped separator row, such as `--|x-`;
+- the first line that is not blank after a table, when it has a `|` and is not a heading: remove the blank line if it is a row, or put a heading above it if it is not;
 - a character the font does not have, a control character or a soft hyphen, named by its code point;
 - a script this tool cannot lay out: right-to-left (Arabic, Hebrew, Syriac) or one that needs shaping (Devanagari, Bengali, Gurmukhi, Gujarati, Tamil, Telugu, Kannada, Malayalam, Thai, Lao, Khmer, Myanmar, Tibetan, Sinhala);
 - a word too long for the page even at 6 points, with its table, column and length.
@@ -51,6 +54,8 @@ Exit status 3 covers these:
 ## How a file is read
 
 - **A table** is a header row, a separator row, then its rows. A blank line, or a line with no `|`, ends it. The outer pipes are optional. Inside a table, any line with a `|` is a row, even one that starts with `#`.
+- **A `|` in ordinary text** prints, except in the first line after a table, or in the line above a mistyped separator row. Both stop the run, because a table row or a whole table would otherwise print as a paragraph.
+- **A table quoted with `>`** is not read as a table. With a separator row such as `> |---|---|`, the run stops with exit status 3 rather than print it as a paragraph. A quoted separator with a single `-`, such as `> |-|`, is not recognised, and that table prints as a paragraph.
 - **Alignment** comes from the separator row: `:---` left, `:---:` centre, `---:` right.
 - **A row of only `---` cells** is a separator. `| - | - |` is data.
 - **`\|`** in a cell is a plain `|`.

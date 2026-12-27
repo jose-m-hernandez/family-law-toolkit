@@ -5,6 +5,7 @@ import argparse
 import contextlib
 import io
 import os
+import stat
 import sys
 import unittest
 from unittest import mock
@@ -98,6 +99,21 @@ class MessageTests(Base):
                 self.assertTrue(err.startswith("page_render: error: "), err)
                 self.assertIn(words, err)
                 self.assertNotIn("invented text", err)
+
+    def test_a_failed_pdftotext_run_is_not_a_page_with_no_text(self):
+        # a page with no text: an ignored failure gives two empty texts, which count as agreement
+        scan = os.path.join(self.tmp, "scan.pdf")
+        with open(scan, "wb") as f:
+            f.write(fixtures.build_pdf(fixtures.SPEC[:1], draw="rect"))
+        failing = os.path.join(self.tmp, "bad-pdftotext")
+        with open(failing, "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        os.chmod(failing, stat.S_IRWXU)
+        with mock.patch.dict(os.environ, {"PAGE_RENDER_PDFTOTEXT": failing}):
+            code, out, err = run(scan, "--pages", "1", "--dpi", "72", "-o", self.out)
+        self.assertEqual((code, out), (2, ""), err)
+        self.assertIn("poppler cannot read the PDF (text): no message", err)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "manifest.tsv")))
 
     def test_a_fault_in_the_tool_withholds_its_message(self):
         for debug in ("0", "1"):

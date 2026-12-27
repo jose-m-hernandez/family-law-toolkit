@@ -12,6 +12,7 @@ from family_law_toolkit import TOOLKIT_NAME, __version__, pages
 from family_law_toolkit.pages import BODY_LINES_PER_PAGE, PAGE_LINES  # noqa: F401  (tests read both)
 from family_law_toolkit.support.amounts import cents_text, fixed, money, plain
 from family_law_toolkit.support.guideline import allocation, k_table_gap
+from family_law_toolkit.support.statute import OPERATIVE
 
 
 class _Row(str):
@@ -48,6 +49,13 @@ UNCERTIFIED_LINE = (
     "California Family Code section 3830(a) bars a court from using computer software to "
     "assist in determining child or spousal support unless the software conforms to "
     "Judicial Council rules of court. This toolkit is not certified."
+)
+# On every report: other versions of these sections could give other figures, and nothing else on
+# the page says which versions these come from. The one date serves all three sections
+# (tests/test_statute.py reads it in each filed text). Change the words only with a review.
+TEXT_USED_LINE = (
+    "This uses California Family Code sections 4055, 4061 and 4062 as operative %s. "
+    "It does not compute support under earlier or later versions of those sections." % OPERATIVE
 )
 TABLE_HEADER = "| Line | Value | Section |"
 TABLE_RULE = "|---|---|---|"
@@ -429,6 +437,7 @@ def _body(result):
     body = [
         _Title("Guideline child support (California Family Code section 4055)"),
         "Amounts are monthly dollars, rounded to the nearest cent (halves round up).",
+        TEXT_USED_LINE,
         "",
         _Title("Inputs as given"),
         _Row("Parent A net disposable income", money(result.a_ndi)),

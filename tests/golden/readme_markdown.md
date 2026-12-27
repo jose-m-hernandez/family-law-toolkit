@@ -4,6 +4,8 @@ family-law-toolkit v0.2.0 — not certified for court filing; not affiliated wit
 
 Amounts are monthly dollars, rounded to the nearest cent (halves round up).
 
+This uses California Family Code sections 4055, 4061 and 4062 as operative September 1, 2024. It does not compute support under earlier or later versions of those sections.
+
 **Inputs as given**
 
 | Line | Value | Section |

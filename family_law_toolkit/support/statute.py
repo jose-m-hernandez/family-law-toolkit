@@ -14,7 +14,7 @@ docs/derivations/guideline-step-1.md and guideline-step-2.md.
 from fractions import Fraction
 
 # The version these figures come from: added by Stats. 2023, ch. 213, sec. 3 (SB 343).
-OPERATIVE = "September 1, 2024"  # FC 4055(d)
+OPERATIVE = "September 1, 2024"  # FC 4055(d), 4061(e) and 4062(c)
 
 # FC 4055(b)(3), one row per line of the table. Each row is
 #   (upper bound of TN, constant, coefficient of TN, coefficient of 1/TN)

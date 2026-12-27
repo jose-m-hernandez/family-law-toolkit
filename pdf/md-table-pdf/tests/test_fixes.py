@@ -23,6 +23,12 @@ BLANK = "| A | B |\n|---|---|\n| 1 | 2 |\n\n| 3 | 4 |\n| 5 | 6 |\n"
 NOPIPE = "No | Entry\n---|---\n#11 | Motion\n12 | Order\n13 | Ruling\n"
 ONECOL = "| Exhibits |\n|---|\n| Ex 1 |\nTotal pages: 40\n"
 HEADING = "# Item C#\n\n## Foo ##\n\n| A | B |\n|---|---|\n| 1 | 2 |\n"
+# rows without outer pipes, after a blank line or under a mistyped separator
+CONTINUED = "Item | Amount\n---|---\nRent | 100\n\nFood | 200\nGas | 30\n"
+MISTYPED_FIRST = "Name | Count\n--|x-\nApples | 3\n\n| a | b |\n|---|---|\n| 1 | 2 |\n"
+MISTYPED_AFTER = "Item | Amount\n---|---\nRent | 100\n\nName | Count\n--|x-\nApples | 3\n"
+PROSE = ("Use the a | b form in your notes.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nDone.\n\n"
+         "A later note | with a pipe.\n")
 
 
 def flat(pdf):
@@ -93,6 +99,29 @@ class TestStructure(Base):
         r = self.run_tool(self.md("nh.md", "| A | B |\n|---|---|\n| 1 | 2 |\n\nText\n\n| x | y |\n"))
         self.assertEqual(r.returncode, 3, r.stderr)
         self.assertIn("nh.md:7", r.stderr)
+
+    def assert_refused(self, text, where, words, unprinted):
+        r = self.run_tool(self.md("in.md", text))
+        self.assertEqual(r.returncode, 3, r.stderr)
+        self.assertIn(where, r.stderr)
+        self.assertIn(words, r.stderr)
+        self.assertNotIn(unprinted, r.stderr)  # no message repeats a line's text
+        self.assertFalse(os.path.exists(os.path.join(self.d, "in.pdf")))
+
+    def test_rows_after_a_table_and_a_blank_line_are_refused(self):
+        self.assert_refused(CONTINUED, "in.md:5:", "after a table and a blank line", "Food")
+
+    def test_a_mistyped_separator_is_refused_and_named(self):
+        self.assert_refused(MISTYPED_FIRST, "in.md:2:", "mistyped separator row", "Apples")
+
+    def test_a_mistyped_separator_after_a_table_is_named_first(self):
+        self.assert_refused(MISTYPED_AFTER, "in.md:6:", "mistyped separator row", "Apples")
+
+    def test_a_pipe_in_ordinary_text_still_prints(self):
+        pdf, _ = self.make(PROSE)
+        t = flat(pdf)
+        self.assertIn("Use the a | b form in your notes.", t)
+        self.assertIn("A later note | with a pipe.", t)
 
     def test_fix4_no_outer_pipes_hash_row(self):
         pdf, r = self.make(NOPIPE)

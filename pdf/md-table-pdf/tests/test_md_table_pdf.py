@@ -110,6 +110,39 @@ class TestExitCodes(Base):
         with open(p, encoding="utf-8") as f:
             self.assertEqual(f.read(), fx.simple())
 
+    def read(self, path):
+        with open(path, "rb") as f:
+            return f.read()
+
+    def assert_not_replaced(self, done, path, before):
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("already exists. Give --overwrite to replace it, or -o another name", done.stderr)
+        self.assertEqual(done.stdout, "")
+        self.assertEqual(self.read(path), before)
+
+    def test_an_existing_output_is_replaced_only_with_overwrite(self):
+        p, out = self.md("in.md", fx.simple()), os.path.join(self.d, "out.pdf")
+        self.assertEqual(self.run_tool(p, "-o", out).returncode, 0)
+        before = self.read(out)
+        self.assert_not_replaced(self.run_tool(p, "-o", out), out, before)
+        r = self.run_tool(p, "-o", out, "--overwrite")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_the_default_output_name_is_protected_too(self):
+        # the file in the way is not one this tool made: its bytes must survive
+        p, out = self.md("in.md", fx.simple()), os.path.join(self.d, "in.pdf")
+        with open(out, "wb") as f:
+            f.write(b"an invented scan")
+        self.assert_not_replaced(self.run_tool(p), out, b"an invented scan")
+
+    def test_overwrite_does_not_let_the_output_be_the_input(self):
+        p = self.md("same.md", fx.simple())
+        before = self.read(p)
+        r = self.run_tool(p, "-o", p, "--overwrite")
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("refusing to overwrite the input file", r.stderr)
+        self.assertEqual(self.read(p), before)
+
     def test_exit5_fails_closed_no_partial(self):
         p = self.md("boom.md", fx.simple())
         orig = md_table_pdf.render

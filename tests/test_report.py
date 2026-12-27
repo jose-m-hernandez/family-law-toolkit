@@ -393,6 +393,7 @@ class ReportTests(unittest.TestCase):
             "Educational; not legal advice; not certified for court filing;"
             " consult counsel. This tool is educational and is not a substitute"
             " for the advice of an attorney.",
+            report.TEXT_USED_LINE,
             "Parent A net disposable income",
             "Parent B net disposable income",
             "Parent A's share of time",
@@ -615,6 +616,15 @@ class ReportTests(unittest.TestCase):
         self.assertIn(
             "Amounts are monthly dollars, rounded to the nearest cent (halves round up).",
             report_for(case_by_id("G1")).split("\n"),
+        )
+
+    def test_the_versions_of_the_law_used_are_named_under_the_rounding_note(self):
+        # typed out, not read from the code: the date and the words are what is pinned
+        lines = report_for(case_by_id("G1")).split("\n")
+        note = lines.index("Amounts are monthly dollars, rounded to the nearest cent (halves round up).")
+        self.assertEqual(
+            lines[note + 1],
+            "This uses California Family Code sections 4055, 4061 and 4062 as operative September 1, 2024. It does not compute support under earlier or later versions of those sections.",
         )
 
     def test_report_echoes_inputs(self):

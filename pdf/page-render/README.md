@@ -54,7 +54,7 @@ These run every time. A failure is exit status 5 and leaves no files.
 3. **pypdf alone picks page N.** It copies the document, removes every other page and saves a file of one page. Poppler draws that file.
 4. **The same page, drawn from the whole file, is identical.** The pixels are compared, not the file bytes.
 5. **The page box and rotation agree** between pypdf and poppler, to half a point, and the image has the size they give, to 2 pixels.
-6. **The text agrees between the copy and the whole file,** both read by poppler.
+6. **The text agrees between the copy and the whole file,** both read by poppler. If a `pdftotext` run fails, the check has not been made: the run stops with exit status 2, not 5, and leaves no files.
 7. **Poppler said nothing.** Any message from `pdftoppm` stops the run, because the page may not be drawn as it should be.
 
 One more comparison is only a warning: the text pypdf reads against the text poppler reads. The two space words differently on real-world PDFs. The result is in the manifest's `text_check` column: `agree`, `differ`, `one-empty`, or `skipped-annots` for a page with form fields or notes, which pypdf leaves out.
