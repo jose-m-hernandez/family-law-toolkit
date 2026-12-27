@@ -415,7 +415,7 @@ describe('nth-week output', () => {
     const out = result.stdout;
     assert.ok(
       out.includes(
-        'Definition: Week 1 is the first week that contains a Wednesday and Tuesday. A month has a "5th week" if it contains 5 of the same weekday; each weekday is counted separately.\n'
+        'Each weekday is counted by itself: the fifth Wednesday of the month and the fifth Tuesday of the month. These may not be next to each other. If the order means days in a row, this list may be wrong for that order.\n'
       )
     );
     const wed = out.indexOf('Wednesday (3) → ');
@@ -445,13 +445,21 @@ describe('nth-week output', () => {
     assert.ok(out.includes('Tuesday (2) → Months with a 5th week (first week contains Tuesday): 9 (between 2030 and 2031).'));
   });
 
-  test('one weekday gets the singular definition, several get the separate-count wording', () => {
+  test('one weekday gets the singular definition, several get the counted-by-itself wording', () => {
     const one = run(['--anchor', 'Tuesday', '--start', '2031', '--end', '2031']).stdout;
     assert.ok(one.includes('contains a Tuesday. A month has a "5th week" if it contains 5 Tuesdays.\n'));
-    assert.ok(!one.includes('counted separately'));
+    assert.ok(!one.includes('counted by itself'));
     const many = run(['--weekday', '2,3', '--start', '2031', '--end', '2031']).stdout;
-    assert.ok(many.includes('5 of the same weekday; each weekday is counted separately.'));
-    assert.ok(!many.includes('same one of'));
-    assert.ok(many.includes('contains a Tuesday and Wednesday.'));
+    assert.ok(many.includes('If the order means days in a row, this list may be wrong for that order.\n'));
+    assert.ok(!many.includes('Definition:'));
+  });
+
+  test('three weekdays: each one is named', () => {
+    const out = run(['--weekday', '1,2,3', '--start', '2031', '--end', '2031']).stdout;
+    assert.ok(
+      out.includes(
+        'Each weekday is counted by itself: the fifth Monday of the month, the fifth Tuesday of the month and the fifth Wednesday of the month. These may not be next to each other. If the order means days in a row, this list may be wrong for that order.\n'
+      )
+    );
   });
 });

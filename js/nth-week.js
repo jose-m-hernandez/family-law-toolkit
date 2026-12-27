@@ -243,21 +243,44 @@ function weekdayLines(start, end, weekday) {
 }
 
 /**
+ * Join names as "a", "a and b" or "a, b and c".
+ * @param {string[]} items
+ * @returns {string}
+ */
+function joinAnd(items) {
+  if (items.length < 2) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/**
+ * The line that says what was counted. One weekday gets a definition. Two or more get a warning
+ * instead, because each is counted by itself, which is not the same as days that follow one
+ * another. The warning's wording is reviewed: change it only with a new review.
+ * @param {string[]} names Weekday names, in the order given; at least one.
+ * @returns {string}
+ */
+function countedText(names) {
+  if (names.length === 1) {
+    return `Definition: Week 1 is the first week that contains a ${names[0]}. A month has a "5th week" if it contains 5 ${names[0]}s.`;
+  }
+  const each = joinAnd(names.map((name) => `the fifth ${name} of the month`));
+  return (
+    `Each weekday is counted by itself: ${each}. These may not be next to each other. ` +
+    'If the order means days in a row, this list may be wrong for that order.'
+  );
+}
+
+/**
  * The whole text a good run writes to standard output.
  * @param {{ start: number, end: number, weekdays: number[] }} settings
  * @returns {string}
  */
 function formatReport({ start, end, weekdays }) {
-  const humanList = weekdays.map((wd) => weekdayNames[wd]).join(' and ');
-  const rule =
-    weekdays.length > 1
-      ? `A month has a "5th week" if it contains 5 of the same weekday; each weekday is counted separately.`
-      : `A month has a "5th week" if it contains 5 ${humanList}s.`;
   const lines = [
     '',
     '5th week counter (weeks numbered from the first week that contains the anchor weekday)',
     `Range: ${start}–${end}`,
-    `Definition: Week 1 is the first week that contains a ${humanList}. ${rule}`,
+    countedText(weekdays.map((wd) => weekdayNames[wd])),
     'Showing dates and per-year summary.',
     ...weekdays.flatMap((weekday) => weekdayLines(start, end, weekday)),
   ];

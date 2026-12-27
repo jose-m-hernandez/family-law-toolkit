@@ -51,6 +51,11 @@ class StatuteTests(unittest.TestCase):
         self.assertEqual(len(statute.K_ROWS), 5)
         self.assertEqual(statute.K_ROWS, filed_k_rows(TEXT))
 
+    def test_the_printed_ranges_are_the_filed_ones(self):
+        # The report quotes these, so each must be the statute's own words.
+        filed = re.findall(r"^(\$[0-9,]+\u2013[0-9,]+|Over \$[0-9,]+)$", TEXT, re.M)
+        self.assertEqual(list(statute.K_PRINTED_RANGES), filed)
+
     def test_each_income_band_starts_where_the_one_before_it_ends(self):
         # The filed bands are "$0-2,900", "$2,901-5,000", ...: K_ROWS keeps only the upper bounds.
         bands = re.findall(r"^\$([0-9,]+)\u2013([0-9,]+)$", TEXT, re.M)

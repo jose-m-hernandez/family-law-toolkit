@@ -138,10 +138,11 @@ N3 = (
     "self-help center, or its family law facilitator."
 )
 N4 = (
-    "The basic support amount above is this report's own arithmetic. It does "
-    "not apply the rebuttal factors of FC 4057 (see FC 4061(b)(1)), and FC "
+    "The basic support amount above is this report's own arithmetic. FC "
     "4061(d) reduces by the basic support \"ordered to be paid\", which can "
-    "differ from this figure."
+    "differ from this figure. Family Code section 4061(b)(1) starts from the "
+    "basic support amount as adjusted for any section 4057(b) factors. This "
+    "report starts from the formula amount, with no such adjustment."
 )
 REFERRAL = (
     "For help working out the figures for your own case, you can ask a lawyer, "

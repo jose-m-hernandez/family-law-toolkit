@@ -11,7 +11,7 @@ assert len(LONG) > 600
 
 def simple():
     """One small table, with a heading and a paragraph."""
-    return ("# Exhibit A\n\nIntro paragraph about the Willow Creek Exhibit.\n\n"
+    return ("# Section A\n\nIntro paragraph about the Orchard Lane Newsletter.\n\n"
             "| Item | Qty | Note |\n|---|---|---|\n"
             "| Brass whistle | 4 | **fragile** item |\n"
             "| Copper `kettle` | 2 | ships Monday |\n")

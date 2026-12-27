@@ -11,6 +11,15 @@ by 52 weeks) are copied into `family_law_toolkit/support/statute.py`, and
 `tests/test_statute.py` reads them out of `fc4055.txt` and compares. What to do
 when the section changes is in `docs/architecture.md`.
 
+## A total between two rows of the K table
+
+FC 4055(b)(3) prints its table in whole dollars: $0–2,900, then $2,901–5,000,
+$5,001–10,000 and $10,001–15,000. It does not say which row covers a total
+with cents between two of them, such as 2,900.50. The calculator uses the higher
+row. That is this tool's choice, not a rule of law. When a total falls there the
+report says so and gives the K from the other row. "Over $15,000" follows the
+row before it with no gap.
+
 ## Where it comes from
 
 The Legislature's bulk data at downloads.leginfo.legislature.ca.gov: file

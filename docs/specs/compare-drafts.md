@@ -4,7 +4,7 @@ Status: DRAFT. Phase 1 (sections 2 to 9) is built as `python3 -m family_law_tool
 Date: 2026-11-11.
 Revision: draft 14.
 
-Written from requirements only: what a person preparing California family-law paperwork needs when comparing the text of two files. "Compare drafts" is only this feature's internal name; the README and the help say "compare two files' text", because one file may be a served or filed copy. Every example and test fixture is invented.
+Written from requirements only: what a person working with California family-law documents needs when comparing the text of two files. "Compare drafts" is only this feature's internal name; the README and the help say "compare two files' text", because one file may be a served or filed copy. Every example and test fixture is invented.
 
 ## 1. Purpose
 

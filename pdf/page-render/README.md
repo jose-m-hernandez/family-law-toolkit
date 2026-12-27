@@ -57,7 +57,7 @@ These run every time. A failure is exit status 5 and leaves no files.
 6. **The text agrees between the copy and the whole file,** both read by poppler.
 7. **Poppler said nothing.** Any message from `pdftoppm` stops the run, because the page may not be drawn as it should be.
 
-One more comparison is only a warning: the text pypdf reads against the text poppler reads. The two space words differently on real filings. The result is in the manifest's `text_check` column: `agree`, `differ`, `one-empty`, or `skipped-annots` for a page with form fields or notes, which pypdf leaves out.
+One more comparison is only a warning: the text pypdf reads against the text poppler reads. The two space words differently on real-world PDFs. The result is in the manifest's `text_check` column: `agree`, `differ`, `one-empty`, or `skipped-annots` for a page with form fields or notes, which pypdf leaves out.
 
 ## Limits
 

@@ -189,14 +189,14 @@ class TestContent(Base):
         self.assertFalse(os.path.exists(os.path.join(self.d, "cjk.pdf")))
 
     def test_bold_code_rendered_markers_gone_title_and_headings(self):
-        pdf, _ = self.make(fx.simple(), "in.md", "--title", "Trial Prep Binder", "--markup")
+        pdf, _ = self.make(fx.simple(), "in.md", "--title", "Garden Club Handbook", "--markup")
         t = " ".join(page_text(pdf).split())
         self.assertIn("fragile item", t)
         self.assertNotIn("**", t)
         self.assertNotIn("`", t)
-        self.assertIn("Trial Prep Binder", t)
-        self.assertIn("Exhibit A", t)
-        self.assertIn("Intro paragraph about the Willow Creek Exhibit.", t)
+        self.assertIn("Garden Club Handbook", t)
+        self.assertIn("Section A", t)
+        self.assertIn("Intro paragraph about the Orchard Lane Newsletter.", t)
 
     def test_literal_default_keeps_markers(self):
         pdf, _ = self.make(fx.simple())

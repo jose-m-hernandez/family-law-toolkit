@@ -142,7 +142,7 @@ Closing notes, always printed with this section (after the existing two):
 - **N1:** "You enter each parent's adjusted net disposable income yourself. This report does not adjust income for spousal support (FC 4061(c))." Printed only when the adjusted-income options were used.
 - **N2:** "Costs the court may order (FC 4062(b)) are not computed here, and nothing in this report shows them as owed."
 - **N3:** "This report does not decide which costs count, whether a cost is actually incurred or reasonable, or whether a cost is already included in the guideline figure. For those questions you can ask a lawyer, your court's self-help center, or its family law facilitator."
-- **N4:** "The basic support amount above is this report's own arithmetic. It does not apply the rebuttal factors of FC 4057 (see FC 4061(b)(1)), and FC 4061(d) reduces by the basic support "ordered to be paid", which can differ from this figure."
+- **N4:** "The basic support amount above is this report's own arithmetic. FC 4061(d) reduces by the basic support "ordered to be paid", which can differ from this figure. Family Code section 4061(b)(1) starts from the basic support amount as adjusted for any section 4057(b) factors. This report starts from the formula amount, with no such adjustment."
 - The existing last line, "This report is arithmetic on the figures you entered. It is not legal advice.", stays last.
 
 The report never uses "certified", "validated" or "court-ready", never says what to claim or file or what a court will order, and never says which split to use.
