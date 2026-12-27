@@ -3,7 +3,8 @@
 """support/statute.py says what docs/sources/fc4055.txt, the filed text of the law, says.
 
 The figures are read out of the filed text here, by code that shares nothing with the calculator,
-so replacing the text without updating statute.py (or the reverse) fails.
+so replacing the text without updating statute.py (or the reverse) fails. The operative date is
+also read in the filed texts of sections 4061 and 4062, because the report gives it for all three.
 """
 
 import re
@@ -77,6 +78,13 @@ class StatuteTests(unittest.TestCase):
 
     def test_the_operative_date_is_the_filed_one(self):
         self.assertIn("(d)This section shall be operative %s." % statute.OPERATIVE, TEXT)
+
+    def test_the_cost_sections_are_operative_on_the_same_date(self):
+        # the report gives one date for all three sections, so each filed text has to carry it
+        for name, letter in (("fc4061.txt", "e"), ("fc4062.txt", "c")):
+            with self.subTest(name):
+                filed = (ROOT / "docs" / "sources" / name).read_text(encoding="utf-8")
+                self.assertIn("(%s)This section shall be operative %s." % (letter, statute.OPERATIVE), filed)
 
     def test_the_reader_sees_a_changed_figure(self):
         # Positive control: one figure changed in the filed text is caught.

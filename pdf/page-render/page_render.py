@@ -210,11 +210,18 @@ def empty_side(poppler_txt, pypdf_txt):
 
 
 def poppler_text(path, page):
-    """The text pdftotext finds on one page; empty when it finds none or cannot read the page."""
+    """The text pdftotext finds on one page, which may be none. Fail(2) if pdftotext fails.
+
+    A failed run must not read as a page with no text: two failures would give two empty texts, and
+    the hard text check would pass without having compared anything.
+    """
     exe = find_poppler("pdftotext")
     r = subprocess.run([exe, "-f", str(page), "-l", str(page), path, "-"],
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else ""
+    if r.returncode != 0:
+        first = (r.stderr.decode("utf-8", "replace").strip().splitlines() or ["no message"])[0]
+        raise Fail(2, "poppler cannot read the PDF (%s): %s. %s" % ("text", first.rstrip("."), RESAVE_HINT))
+    return r.stdout.decode("utf-8", "replace")
 
 
 def check_userunit(reader, pages):

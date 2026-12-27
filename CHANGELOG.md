@@ -10,6 +10,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `support --format markdown` prints the same report in Markdown, with the figures in tables. The text report stays the default.
 - Every `support` report now says, directly under the support amount, that it is the formula amount only. The closing note of the additional-costs section is reworded to match. No figure changes.
+- Every `support` report, `--help` and the README now say: "This uses California Family Code sections 4055, 4061 and 4062 as operative September 1, 2024. It does not compute support under earlier or later versions of those sections." No figure changes.
+- md-table-pdf's README says how a table quoted with `>` is treated: it is not read as a table.
 - When the total net disposable income falls between two printed rows of the K table, `support` now says which row it used and the K the other row gives. The row used is the same as before; `docs/sources/README.md` says that it is the tool's choice.
 - The README says that the hourly wage in its examples is made up and where to find the real one, and shows `--weekday 2`.
 - Every tool says what was wrong, which flag, file or line it was, and what to do next. With `FAMILY_LAW_TOOLKIT_DEBUG=1` in the environment, a failure also prints where in the code it happened; those lines never hold what you typed. See `docs/decisions/2026-12-25-every-tool-explains-a-failure-the-same-way.md`.
@@ -44,6 +46,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The README's commands for the PDF tools use the virtual environment's Python.
 - `docs/barred-strings-scan.md` says that the scan needs a branch and the full history.
 - The compare spec names the file that holds its fixtures.
+- md-table-pdf replaced a PDF that was already there, also one it was never told to write: the default output name is the input's name. It now stops with exit status 2 and leaves the file as it is; `--overwrite` replaces it.
+- md-table-pdf printed table rows as one run-on paragraph, with exit status 0, when they stood after a blank line without outer pipes, or when a table's separator row was mistyped. Both now stop with exit status 3 and name the line.
+- page-render took a `pdftotext` run that failed as a page with no text, so two failed runs passed the text check and the manifest could say `agree`. A failed run now stops with exit status 2.
 
 ## [0.2.0] - 2026-11-22
 

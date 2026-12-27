@@ -76,6 +76,9 @@ usage: python3 -m family_law_toolkit.support --a-ndi AMOUNT --b-ndi AMOUNT
 
 Guideline child support (California Family Code section 4055)
 Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney.
+This uses California Family Code sections 4055, 4061 and 4062 as operative
+September 1, 2024. It does not compute support under earlier or later
+versions of those sections.
 
 Required:
   --a-ndi AMOUNT

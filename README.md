@@ -58,6 +58,7 @@ With the numbers above, the report reads:
 
     Guideline child support (California Family Code section 4055)
     Amounts are monthly dollars, rounded to the nearest cent (halves round up).
+    This uses California Family Code sections 4055, 4061 and 4062 as operative September 1, 2024. It does not compute support under earlier or later versions of those sections.
 
     Inputs as given
       Parent A net disposable income: 9500.00
@@ -99,6 +100,7 @@ The 21.00 in this example is made up. For a real calculation use the California 
 
 Limits:
 
+- This uses California Family Code sections 4055, 4061 and 4062 as operative September 1, 2024. It does not compute support under earlier or later versions of those sections.
 - You enter net disposable income yourself. This version does not work it out from deductions (FC 4059).
 - You type the share of time. The default-proceeding rule (FC 4055(b)(6)) is not applied.
 - The per-child allocation is shown only with `--same-time-sharing-arrangement yes`, only with two or more children, and only when all the children share one arrangement. Different shares for different children together with that flag is an error, which exits with status 2 and prints nothing on standard output.
@@ -117,6 +119,8 @@ For help working out the figures for your own case, you can ask a lawyer, your c
 > **Guideline child support (California Family Code section 4055)**
 >
 > Amounts are monthly dollars, rounded to the nearest cent (halves round up).
+>
+> This uses California Family Code sections 4055, 4061 and 4062 as operative September 1, 2024. It does not compute support under earlier or later versions of those sections.
 >
 > **Inputs as given**
 >
@@ -391,6 +395,8 @@ It prints the full path of the PDF, and then:
 
     1 tables, 3 body rows, 1 pages
 
+It does not replace a PDF that is already there unless you give `--overwrite`.
+
 And draw page 1 of that PDF as an image:
 
     "$OUT/venv/bin/python" pdf/page-render/page_render.py "$OUT/table.pdf" --pages 1 -o "$OUT/pages"
@@ -437,7 +443,7 @@ A command that cannot go ahead prints what is wrong and what to do next on stand
 - The calculator, the fifth-week counter and the week calendar read no file of yours, and write only to the terminal.
 - The compare command reads the two files you name, and writes only to the terminal.
 - page-render reads the PDF you name and writes into the folder you give with `-o`. It runs poppler's `pdftoppm`, `pdfinfo` and `pdftotext`.
-- md-table-pdf reads the Markdown file you name and a font already on the computer. It writes one PDF: the one you name with `-o`, or one beside the input.
+- md-table-pdf reads the Markdown file you name and a font already on the computer. It writes one PDF: the one you name with `-o`, or one beside the input. It does not replace an existing PDF unless `--overwrite` is given.
 - None of the six uses the network.
 
 ## Licence

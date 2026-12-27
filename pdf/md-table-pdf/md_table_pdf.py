@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Jose Miguel Hernandez
 """md-table-pdf: Markdown pipe tables as a landscape US Letter PDF.
 
-    python3 pdf/md-table-pdf/md_table_pdf.py INPUT.md [-o OUT.pdf] [--title TEXT] [--font-size N]
+    python3 pdf/md-table-pdf/md_table_pdf.py INPUT.md [-o OUT.pdf] [--overwrite] [--title TEXT] [--font-size N]
 
 Every row of the input is in the PDF, or there is no PDF: after rendering, the tool reads the file
 back and looks for every cell, in order, before it saves anything. A character it cannot draw, a
@@ -35,6 +35,7 @@ EXIT_OK, EXIT_USAGE, EXIT_MALFORMED, EXIT_UNWRITABLE, EXIT_UNEXPECTED = 0, 2, 3,
 SEP_RE = re.compile(r"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$")  # closing #s only after a space
 STRICT_SEP_CELL = re.compile(r":?-{3,}:?$")
+PIPE_RE = re.compile(r"(?<!\\)\|")  # a pipe not written \|
 ZWSP = "\u200b"
 FONT_FLOOR = 6.0  # smallest size a table is shrunk to so that no word is broken (README: sizes 4-30, default 9)
 FONT_STEP = 0.5
@@ -185,6 +186,16 @@ def inside_sep(line):
     return bool(SEP_RE.match(st)) and all(STRICT_SEP_CELL.match(c) for c in split_row(line))
 
 
+def mistyped_sep(line):
+    """A line meant as a separator row that is not one: a pipe, two hyphens or more, and at least
+    half of what is neither a space nor a pipe is `-` or `:`. The thresholds keep a data row with
+    a dash or two in it from counting; loosen them if a real typo gets through."""
+    st = line.strip()
+    marks = [ch for ch in st if ch != "|" and not ch.isspace()]
+    return ("|" in st and not SEP_RE.match(st) and st.count("-") >= 2
+            and 2 * sum(ch in "-:" for ch in marks) >= len(marks))
+
+
 def segments(text, markup):
     """[(kind, text)], kind n/b/c. Literal unless markup: then **bold** and `code`
     only under flanking (opener followed by non-space, closer preceded by non-space,
@@ -277,6 +288,7 @@ def parse(text, path):
     """
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     blocks, para, para_start, i, n = [], [], 0, 0, len(lines)
+    after_table = False  # true from the end of a table to the next line that is not blank
 
     def flush():
         if para:
@@ -318,7 +330,9 @@ def parse(text, path):
                 j += 1
             blocks.append(("t", header, rows, i + 1, nums, aligns_of(sep)))
             i = j
+            after_table = True
             continue
+        first_after_table, after_table = after_table, False
         if st.startswith("|"):
             raise ToolError(EXIT_MALFORMED,
                             "%s:%d: line starts with '|' but is not part of a table "
@@ -329,6 +343,19 @@ def parse(text, path):
             flush()
             blocks.append(("h", len(m.group(1)), m.group(2), i + 1))
         else:
+            # A pipe in would-be paragraph text may be a table the reader did not see, and printed
+            # as a paragraph its rows run together with exit 0. So the two likely slips stop here.
+            # The separator goes first: it names the line that is actually wrong.
+            if PIPE_RE.search(st):
+                if i + 1 < n and mistyped_sep(lines[i + 1]):
+                    raise ToolError(EXIT_MALFORMED,
+                                    "%s:%d: looks like a mistyped separator row (a separator looks like "
+                                    "|---|---|); not rendered as a paragraph" % (path, i + 2))
+                if first_after_table:
+                    raise ToolError(EXIT_MALFORMED,
+                                    "%s:%d: line holds a '|' after a table and a blank line; not rendered "
+                                    "as a paragraph. Remove the blank line if it is a row, or put a heading "
+                                    "above it if it is not" % (path, i + 1))
             if not para:
                 para_start = i + 1
             para.append(st)
@@ -711,6 +738,11 @@ def run(args):
             raise ToolError(EXIT_USAGE, "--title: " + e.message)
     if out == inp or (os.path.exists(out) and os.path.exists(inp) and os.path.samefile(out, inp)):
         raise ToolError(EXIT_USAGE, "refusing to overwrite the input file. Give -o another name")
+    # Without -o the output takes the input's name, so a PDF someone else made is easy to hit by
+    # accident: replacing one has to be asked for. lexists also counts a link that leads nowhere,
+    # which saving would replace. A folder is left to the "not writable" message below.
+    if not args.overwrite and os.path.lexists(out) and not os.path.isdir(out):
+        raise ToolError(EXIT_USAGE, "%s already exists. Give --overwrite to replace it, or -o another name" % out)
     try:
         with open(inp, "rb") as f:
             raw = f.read()
@@ -763,6 +795,7 @@ def main(argv=None):
                     help="output path; same as -o OUT.pdf (not allowed together with -o; must end in .pdf)")
     ap.add_argument("-o", "--output", metavar="OUT.pdf",
                     help="output path (default: beside the input, with the same name)")
+    ap.add_argument("--overwrite", action="store_true", help="replace an existing output PDF")
     ap.add_argument("--title", metavar="TEXT", help="a title above the first block, and in the PDF's details")
     ap.add_argument("--font-size", type=float, default=9.0, metavar="N",
                     help="4 to 30 points (default %(default)g); a table too wide for the page is set smaller")
