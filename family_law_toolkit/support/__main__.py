@@ -75,7 +75,7 @@ usage: python3 -m family_law_toolkit.support --a-ndi AMOUNT --b-ndi AMOUNT
        [--a-cost-share-percent PERCENT] [--format text|markdown]
 
 Guideline child support (California Family Code section 4055)
-Educational; not legal advice; not certified for court filing; consult counsel.
+Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney.
 
 Required:
   --a-ndi AMOUNT

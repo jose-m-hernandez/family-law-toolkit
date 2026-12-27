@@ -54,8 +54,10 @@ next. Pass that on. You may take out a comma or a dollar sign it complains about
 For anything else, ask the person: never change a figure to make a run succeed.
 
 The fifth-week counter and the week calendar write "Educational; not legal
-advice; not certified for court filing; consult counsel." to standard error on
-every run. That line is a label, not an error. Keep it with anything you quote.
+advice; not certified for court filing; consult counsel. This tool is
+educational and is not a substitute for the advice of an attorney." to standard
+error on every run. That line is a label, not an error. Keep it with anything
+you quote.
 
 If a message says "internal error", the fault is in the toolkit. Running the
 same command with `FAMILY_LAW_TOOLKIT_DEBUG=1` set shows where. Those lines hold

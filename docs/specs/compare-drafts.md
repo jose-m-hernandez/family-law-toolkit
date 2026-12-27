@@ -63,7 +63,7 @@ The two sentences after the file limits and the sentence after them are the help
 usage: python3 -m family_law_toolkit.compare --old FILE --new FILE
 
 Compare the text of two files.
-Educational; not legal advice; not certified for court filing; consult counsel.
+Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney.
 
 Required:
   --old FILE
@@ -141,7 +141,7 @@ Every page starts with the identity line `family-law-toolkit v<version> — not 
 
 ```text
 Comparison of two text files
-Educational; not legal advice; not certified for court filing; consult counsel.
+Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney.
 
 Files
   Old (--old): drafts/declaration-v1.txt
@@ -193,7 +193,7 @@ Fixed lines, in this order, on every report, each printed under `Notes` indented
 
 ## 6. What the tool must never say
 
-The rules cover all text the tool writes: help, report, notes and error messages. The list (the first rule below) governs the text the tool generates about the two files (entries, result and count lines, error messages). The fixed lines named in the spec are outside it: N1 to N8, the help sentences, the identity line, the "Educational" line and the two detail lines of 4.4 (Line A and Line B). The help sentences are those 3.4 names, and the "Educational" line reads "Educational; not legal advice; not certified for court filing; consult counsel." This spec's reason: each of them denies or limits the very thing its listed word names. The fixed lines that use listed words are N4 (`changed`, `filed`, `served`), N6 (`filed`), the third help sentence (`certified`), the identity line (`certified`) and the "Educational" line (`certified`, `legal`). Within generated text, the list governs only the tool's own words, never text quoted from either file: pieces, words, hashes and paths drawn from the files and arguments are excluded. The tool needs no listed word in generated text, so error messages are written without them (`cannot be read as UTF-8`, not `not valid UTF-8`); the help's other lines hold none either. T24 checks generated text against the list and checks the fixed lines byte for byte against the spec.
+The rules cover all text the tool writes: help, report, notes and error messages. The list (the first rule below) governs the text the tool generates about the two files (entries, result and count lines, error messages). The fixed lines named in the spec are outside it: N1 to N8, the help sentences, the identity line, the "Educational" line and the two detail lines of 4.4 (Line A and Line B). The help sentences are those 3.4 names, and the "Educational" line reads "Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney." This spec's reason: each of them denies or limits the very thing its listed word names. The fixed lines that use listed words are N4 (`changed`, `filed`, `served`), N6 (`filed`), the third help sentence (`certified`), the identity line (`certified`) and the "Educational" line (`certified`, `legal`). Within generated text, the list governs only the tool's own words, never text quoted from either file: pieces, words, hashes and paths drawn from the files and arguments are excluded. The tool needs no listed word in generated text, so error messages are written without them (`cannot be read as UTF-8`, not `not valid UTF-8`); the help's other lines hold none either. T24 checks generated text against the list and checks the fixed lines byte for byte against the spec.
 - It never uses any of these words or phrases, as whole words, in any case: significant, insignificant, material, substantive, important, minor, trivial, harmless, prejudicial, favorable, unfavorable, should, must, recommend, advise, final, original, correct, accurate, valid, verified, certified, approved, compliant, conforms, filing-ready, court-ready, redline, blackline, tracked changes, true and correct, conformed, authentic, tampered, altered, forged, evidence, proof, legal; changed, edited, revised, modified, inserted, deleted, struck, amended, supersedes, superseded, operative; filed, served, signed, executed, endorsed, stamped, stipulated, agreed; unchanged, matches, no changes.
 - It never says the two files' contents are identical, or the same, unless their bytes are. When only spacing, line ends or code points differ, it says the files differ and lists how; it never says "no changes".
 - It never names, guesses or implies who made a change, when or why, or that one file came from the other; it never calls a file earlier, later, filed, served, signed or final. `old` and `new` are only the person's labels, so entries say "only in old", "only in new" and "differs", never "added", "removed" or "became".

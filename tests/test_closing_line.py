@@ -9,9 +9,12 @@ import unittest
 from family_law_toolkit import TOOLKIT_NAME, __version__
 from family_law_toolkit.support import guideline
 from family_law_toolkit.support.report import render_report
-from tests.test_report import run_cli
+from tests.test_report import UNCERTIFIED_LINE_TEXT, run_cli
 
-CLOSING = "This report is arithmetic on the figures you entered. It is not legal advice."
+CLOSING = (
+    "This report is arithmetic on the figures you entered. It is not legal advice "
+    "and is not a substitute for the advice of an attorney."
+)
 FIRST = (
     TOOLKIT_NAME
     + " v"
@@ -58,7 +61,7 @@ def check_ends_with_closing_line(test, text):
     test.assertEqual(lines[-1], "")  # the command's final newline
     test.assertEqual(lines[-2], CLOSING)
     test.assertEqual(lines[-3], "")
-    test.assertNotEqual(lines[-4], "")
+    test.assertEqual(lines[-4], UNCERTIFIED_LINE_TEXT)
     test.assertEqual(text.count(CLOSING), 1)
 
 

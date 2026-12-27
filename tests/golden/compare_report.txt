@@ -1,7 +1,7 @@
 family-law-toolkit v0.2.0 — not certified for court filing
 
 Comparison of two text files
-Educational; not legal advice; not certified for court filing; consult counsel.
+Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney.
 
 Files
   Old (--old): drafts/declaration-v1.txt

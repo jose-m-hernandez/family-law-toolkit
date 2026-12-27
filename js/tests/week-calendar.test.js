@@ -405,7 +405,7 @@ describe('formatReport and a spawned run', () => {
   test('LABEL is the label text', () => {
     assert.strictEqual(
       LABEL,
-      'Educational; not legal advice; not certified for court filing; consult counsel.'
+      'Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney.'
     );
   });
 

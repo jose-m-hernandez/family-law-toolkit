@@ -33,6 +33,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The figures the calculator takes from the law are in one file, `family_law_toolkit/support/statute.py`, and reading and rounding numbers are in `amounts.py`. No figure in any report changes. See `docs/decisions/2026-12-25-the-numbers-from-the-law-live-in-one-file.md`.
 - The README opens with what each tool is for, says how to get the files, and has a section on errors. AGENTS.md, the calculator skill and the PDF tools' READMEs are rewritten to match. AGENTS.md's standing orders are unchanged.
 - CI no longer runs the barred-strings scan and no longer reads its private list; the owner scans each open pull request from their own machine.
+- The notice the tools print and the last line of every `support` report now say that they are not a substitute for the advice of an attorney, and the README and every `support` report now say that California Family Code section 3830(a) bars a court from using software to assist in determining support unless it conforms to Judicial Council rules of court, and that this toolkit is not certified.
 
 ### Fixed
 
