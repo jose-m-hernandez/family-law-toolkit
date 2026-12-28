@@ -1,0 +1,16 @@
+{
+  "orders": [
+    {"order_id": "A", "label": "Invented order A", "entered_on": "2026-01-22", "effective_from": "2026-02-01",
+     "terms": [{"term_id": "A-1", "label": "Exchange at 5:00 p.m. on Fridays"},
+               {"term_id": "A-2", "label": "Parent A pays 100.00 per month"}]},
+    {"order_id": "B", "label": "Invented order B", "entered_on": "2026-03-12", "effective_from": "2026-04-01",
+     "terms": [{"term_id": "B-1", "label": "Parent B pays 120.00 per month", "replaces": ["A-2"]}]}
+  ],
+  "notices": [
+    {"notice_id": "N-A", "order_id": "A", "term_ids": "all", "notice_on": "2026-01-25", "entered_on": "2026-01-26"},
+    {"notice_id": "N-B", "order_id": "B", "term_ids": "all", "notice_on": "2026-03-14", "entered_on": "2026-05-20"}
+  ],
+  "stays": [{"stay_id": "S-1", "order_id": "A", "term_ids": ["A-1"], "entered_on": "2026-05-04", "starts_on": "2026-04-10", "last_day": null}],
+  "vacaturs": [{"vacatur_id": "V-1", "order_id": "B", "term_ids": "all", "entered_on": "2026-06-09", "vacated_from": "2026-06-09"}],
+  "ends": []
+}

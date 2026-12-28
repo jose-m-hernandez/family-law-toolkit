@@ -41,7 +41,7 @@ made and does not show the amount.
 
 The exit statuses each tool already documented are unchanged.
 
-## Three exceptions
+## Four exceptions
 
 - The calculator does print two figures when, after the FC 4061(d) reduction, a
   cost cannot be divided. `docs/specs/add-ons.md` (3.3, row 7) asks for them,
@@ -52,6 +52,8 @@ The exit statuses each tool already documented are unchanged.
   flags takes an income or a cost.
 - The fifth-week counter and the week calendar quote what was typed. They take
   only weekdays, years and months.
+- The order timeline prints entry ids and unknown field names from the person's
+  own file, so that the entry can be found.
 
 ## What was rejected
 

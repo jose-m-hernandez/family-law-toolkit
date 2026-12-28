@@ -14,7 +14,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - md-table-pdf's README says how a table quoted with `>` is treated: it is not read as a table.
 - When the total net disposable income falls between two printed rows of the K table, `support` now says which row it used and the K the other row gives. The row used is the same as before; `docs/sources/README.md` says that it is the tool's choice.
 - The README says that the hourly wage in its examples is made up and where to find the real one, and shows `--weekday 2`.
-- Every tool says what was wrong, which flag, file or line it was, and what to do next. With `FAMILY_LAW_TOOLKIT_DEBUG=1` in the environment, a failure also prints where in the code it happened; those lines never hold what you typed. See `docs/decisions/2026-12-25-every-tool-explains-a-failure-the-same-way.md`.
+- Every tool says what was wrong, and most messages also say which flag, file or line it was and what to do next. With `FAMILY_LAW_TOOLKIT_DEBUG=1` in the environment, a failure also prints where in the code it happened; those lines never hold what you typed. See `docs/decisions/2026-12-25-every-tool-explains-a-failure-the-same-way.md`.
 - `support` names a flag it does not know and the nearest one it does, such as `--a-ndi` for `--a-nid`. It no longer prints a value it refused, whether that stood beside an unknown flag, ran into a flag, or followed `--same-time-sharing-arrangement`.
 - `support` says how to write a number it refused: take out the comma, the dollar sign or the percent sign, use fewer decimals, and so on. It never repeats the number.
 - md-table-pdf runs on Linux as well as macOS: it draws with Liberation Sans where Arial is missing, and `MD_TABLE_PDF_FONT` can name another font.
@@ -23,6 +23,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `docs/architecture.md`: how the code is arranged, how to report a failure, and what to do when the law changes.
 - Tests that read the K table, the multipliers and the low-income hours out of the filed text of FC 4055, run the 88 commands printed in the derivations, keep each layer from importing the ones above it, check that the two week tools agree, and check every link and path the pages name.
 - CI runs the JavaScript tests on Node 22, 24 and 26 and the PDF tools' tests on Linux as well as macOS, and every job has a time limit.
+- A command that shows, for one date, what the entries you typed about your orders say about each term and about notice of it: `python3 -m family_law_toolkit.timeline --orders FILE --as-of YYYY-MM-DD [--format text|json]`. One column uses only the entries dated on or before that date, the other every entry in the file. It does not say whether an order was followed or whether a notice was enough. A record it cannot take refuses the whole run, with exit status 2. It comes with a skill, `skills/order-timeline/SKILL.md`, an invented example file, `docs/examples/orders.json`, and its behaviour spec, `docs/specs/order-timeline.md`.
 
 ### Changed
 
