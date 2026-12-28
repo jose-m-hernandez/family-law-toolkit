@@ -37,6 +37,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - CI no longer runs the barred-strings scan and no longer reads its private list; the owner scans each open pull request from their own machine.
 - The notice the tools print and the last line of every `support` report now say that they are not a substitute for the advice of an attorney, and the README and every `support` report now say that California Family Code section 3830(a) bars a court from using software to assist in determining support unless it conforms to Judicial Council rules of court, and that this toolkit is not certified.
 
+### Removed
+
+- The unused copy of the barred-strings scanner (ci/barred_strings.py) and its test. CI had already stopped running it; the owner's scan of pull requests is unchanged.
+- The scanner's how-to page (docs/barred-strings-scan.md).
+
 ### Fixed
 
 - `node js/nth-week.js` exited 0 when its output was lost, for example on a full disk. It now says so and exits 1, and `week-calendar.js` does the same instead of printing a stack trace.
@@ -44,7 +49,6 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - page-render wrote its images before its manifest, so a failure between the two left images with no manifest. It now writes all of its files or none.
 - md-table-pdf says which row is taller than a page, instead of naming only an internal error.
 - The README's commands for the PDF tools use the virtual environment's Python.
-- `docs/barred-strings-scan.md` says that the scan needs a branch and the full history.
 - The compare spec names the file that holds its fixtures.
 - md-table-pdf replaced a PDF that was already there, also one it was never told to write: the default output name is the input's name. It now stops with exit status 2 and leaves the file as it is; `--overwrite` replaces it.
 - md-table-pdf printed table rows as one run-on paragraph, with exit status 0, when they stood after a blank line without outer pipes, or when a table's separator row was mistyped. Both now stop with exit status 3 and name the line.
