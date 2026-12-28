@@ -205,6 +205,13 @@ class LayeringTests(unittest.TestCase):
                                 "family_law_toolkit.support.report"},
         "compare/__init__.py": set(),
         "support/__init__.py": set(),
+        "timeline/__init__.py": set(),
+        # It reuses compare's escaping and size cap, so that both tools print and read alike.
+        "timeline/records.py": {"family_law_toolkit.compare.differences", "family_law_toolkit.compare.report",
+                                "family_law_toolkit.console"},
+        "timeline/status.py": {"family_law_toolkit.timeline.records"},
+        "timeline/report.py": {"family_law_toolkit.timeline.records"},
+        "timeline/__main__.py": {"family_law_toolkit", "family_law_toolkit.timeline"},
     }
 
     def test_each_module_imports_only_the_layers_below_it(self):

@@ -11,10 +11,12 @@ dist/
 .claude/skills/*
 .codex/*
 .codex/skills/*
-# The calculator skill's wiring: one tracked symlink per harness, to skills/support-calculator
+# The skills' wiring: one tracked symlink per harness and skill, to skills/<name>
 !.claude/skills/support-calculator
+!.claude/skills/order-timeline
 !.codex/skills
 !.codex/skills/support-calculator
+!.codex/skills/order-timeline
 
 # macOS
 .DS_Store

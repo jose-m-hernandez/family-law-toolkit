@@ -4,24 +4,30 @@ For a person or an agent about to change the code. What each tool does for its u
 
 ## The parts
 
-Six command-line tools. None calls another, none keeps state between runs, and none uses the network.
+Seven command-line tools. None calls another, none keeps state between runs, and none uses the network.
 
 | Tool | Entry point | Its rules are written in |
 |---|---|---|
 | Child-support calculator | `family_law_toolkit/support/__main__.py` | `docs/sources/`, `docs/derivations/`, `docs/specs/add-ons.md` |
 | Compare two files' text | `family_law_toolkit/compare/__main__.py` | `docs/specs/compare-drafts.md` |
+| Order timeline | `family_law_toolkit/timeline/__main__.py` | `docs/specs/order-timeline.md` |
 | Fifth-week counter | `js/nth-week.js` | its header and the README |
 | Week calendar | `js/week-calendar.js` | its header and the README |
 | page-render | `pdf/page-render/page_render.py` | `pdf/page-render/README.md` |
 | md-table-pdf | `pdf/md-table-pdf/md_table_pdf.py` | `pdf/md-table-pdf/README.md` |
 
-The first four are the core and need only Python or Node. Anything that needs another package lives under `pdf/`, with its own requirements, tests and CI job.
+The first five are the core and need only Python or Node. Anything that needs another package lives under `pdf/`, with its own requirements, tests and CI job.
 
 ## The Python package
 
 A module imports only from the lines below its own. `tests/test_console.py` holds the full list of who may import whom, and fails on any other import.
 
 ```text
+timeline/__main__.py   flags to columns, errors to sentences
+timeline/report.py     columns to text or JSON
+timeline/status.py     what the entries give for one date
+timeline/records.py    reading and checking the file; it uses compare's escaping and size cap
+
 support/__main__.py    flags to inputs, errors to sentences      compare/__main__.py   files to bytes, errors to sentences
 support/report.py      results to report lines                   compare/report.py     entries to report lines
 support/additional.py  splitting costs (FC 4061, 4062)           compare/differences.py  what counts as a difference
@@ -59,7 +65,7 @@ CI runs their tests on macOS and on Linux for that reason.
 
 ## When a run fails
 
-The rule for all six is in [`2026-12-25-every-tool-explains-a-failure-the-same-way.md`](decisions/2026-12-25-every-tool-explains-a-failure-the-same-way.md). In the code:
+The rule for all seven is in [`2026-12-25-every-tool-explains-a-failure-the-same-way.md`](decisions/2026-12-25-every-tool-explains-a-failure-the-same-way.md). In the code:
 
 | You want to | Do this |
 |---|---|
@@ -72,14 +78,14 @@ The rule for all six is in [`2026-12-25-every-tool-explains-a-failure-the-same-w
 
 Let anything unexpected rise. `run_command`, `run_tool` and `runCli` catch it once, at the top, and report it with its place in the code. Do not put an amount or a file's text in a message.
 
-| Exit status | Calculator | Compare | JavaScript tools | page-render | md-table-pdf |
-|---|---|---|---|---|---|
-| 0 | report printed | files identical | result printed | images written | PDF written |
-| 1 | not used | files differ | could not run | not used | not used |
-| 2 | could not run | could not run | not used | usage, input, pypdf or poppler | usage or input |
-| 3 | not used | not used | not used | page numbers | malformed table |
-| 4 | not used | not used | not used | output folder | output file |
-| 5 | not used | not used | not used | a check failed, or a fault | no font or package, a check failed, or a fault |
+| Exit status | Calculator | Compare | Order timeline | JavaScript tools | page-render | md-table-pdf |
+|---|---|---|---|---|---|---|
+| 0 | report printed | files identical | timeline printed | result printed | images written | PDF written |
+| 1 | not used | files differ | not used | could not run | not used | not used |
+| 2 | could not run | could not run | could not run | not used | usage, input, pypdf or poppler | usage or input |
+| 3 | not used | not used | not used | not used | page numbers | malformed table |
+| 4 | not used | not used | not used | not used | output folder | output file |
+| 5 | not used | not used | not used | not used | a check failed, or a fault | no font or package, a check failed, or a fault |
 
 Ctrl-C gives 130 in the Python tools. In the JavaScript tools, Node ends the run itself.
 

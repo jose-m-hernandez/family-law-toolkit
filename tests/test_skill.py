@@ -83,7 +83,8 @@ class SkillTests(unittest.TestCase):
         found = sorted(
             str(p.relative_to(ROOT)) for p in (ROOT / "skills").rglob("*") if p.is_file()
         )
-        self.assertEqual(found, ["skills/support-calculator/SKILL.md"])
+        # One per skill; the order-timeline skill's wiring is in test_timeline_skill.py.
+        self.assertEqual(found, ["skills/order-timeline/SKILL.md", "skills/support-calculator/SKILL.md"])
 
     def test_each_wired_path_is_tracked_and_resolves_to_the_source(self):
         if shutil.which("git") is None or not (ROOT / ".git").exists():

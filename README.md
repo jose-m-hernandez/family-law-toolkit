@@ -1,16 +1,17 @@
 # family-law-toolkit
 
-Command-line tools for people working with California family-law documents: a parent handling their own case, or someone helping one, who can type a command in a terminal. They do arithmetic, compare text and count weeks. They do not give advice, and they do not say what a court will order.
+Command-line tools for people working with California family-law documents: a parent handling their own case, or someone helping one, who can type a command in a terminal. They do arithmetic, compare text, count weeks and show what the entries you typed about your orders say for one date. They do not give advice, and they do not say what a court will order.
 Educational; not legal advice; not certified for court filing; consult counsel. This tool is educational and is not a substitute for the advice of an attorney.
 
 California Family Code section 3830(a) bars a court from using computer software to assist in determining child or spousal support unless the software conforms to Judicial Council rules of court. This toolkit is not certified.
 
-Version 0.2.0. There are six tools:
+Version 0.2.0. There are seven tools:
 
 | To do this | Use | You need |
 |---|---|---|
 | Work out guideline child support from figures you type | [Child-support calculator](#child-support-calculator) | Python 3.9 or later |
 | List the differences between two versions of a text | [Compare two files' text](#comparing-two-files-text) | Python 3.9 or later |
+| See what the entries you typed about your orders say for one date | [Order timeline](#order-timeline) | Python 3.9 or later |
 | Find the months that have five of a weekday | [Fifth-week counter](#counting-fifth-weeks) | Node.js 22 or later |
 | Number the weeks of a month | [Week calendar](#numbering-the-weeks-of-a-month) | Node.js 22 or later |
 | Turn PDF pages into images (optional) | [page-render](#pdf-tools-optional) | Python, pypdf and poppler |
@@ -291,6 +292,53 @@ What it does not do:
 
 The report can repeat text from both files and prints their paths as you typed them. Keep it as private as the files.
 
+## Order timeline
+
+This command takes the entries you type about the orders in one matter (orders and their terms, notices, stays, vacaturs and later ends) and one date. For each term it shows two columns: what the entries dated on or before that date say, and what every entry in your file says. Each column gives the term's status on that date and the notice entries for it.
+
+From the repository root, on the invented records in `docs/examples/orders.json`:
+
+    python3 -m family_law_toolkit.timeline --orders docs/examples/orders.json --as-of 2026-04-20
+
+It prints:
+
+    Order timeline as of 2026-04-20
+    Educational; not legal advice.
+    Records read: 2 orders, 2 notices, 1 stay, 1 vacatur, 0 later ends. Refused: none.
+
+    Order A, term A-1: Exchange at 5:00 p.m. on Fridays
+               | Entries dated on or before 2026-04-20    | All entries in this file
+      Effect   | started 2026-02-01; no entry in this     | stayed by S-1, from 2026-04-10 (entered
+               | column changes it on 2026-04-20          | 2026-05-04); no last day in this column
+      Notice   | notice 2026-01-25 (entered 2026-01-26)   | notice 2026-01-25 (entered 2026-01-26)
+
+    Order A, term A-2: Parent A pays 100.00 per month
+               | Entries dated on or before 2026-04-20    | All entries in this file
+      Effect   | replaced by B-1 from 2026-04-01          | replaced by B-1 from 2026-04-01
+      Notice   | notice 2026-01-25 (entered 2026-01-26)   | notice 2026-01-25 (entered 2026-01-26)
+
+    Order B, term B-1: Parent B pays 120.00 per month
+               | Entries dated on or before 2026-04-20    | All entries in this file
+      Effect   | started 2026-04-01; no entry in this     | started 2026-04-01; no entry in this
+               | column changes it on 2026-04-20          | column changes it on 2026-04-20
+      Notice   | no notice entry in this column for       | notice 2026-03-14 (entered 2026-05-20)
+               | 2026-04-20                               |
+
+Add `--format json` for the same rows as one JSON object, and `--help` to see which date to type for an entry. The file is UTF-8 JSON of up to 200,000 bytes; `docs/examples/orders.json` shows its shape, and [docs/specs/order-timeline.md](docs/specs/order-timeline.md) gives every field. Exit status 0 means a timeline was printed; 2 means it was not produced, with one line on standard error saying why. One record the command cannot take refuses the whole run.
+
+What it does not do:
+
+- It does not say whether an order was followed, whether a notice was enough, or what you should do.
+- It does not read PDF, Word, scanned or handwritten orders. You type each entry.
+- It does not work out one date from another: no deadlines, business days or holidays.
+- It carries no state's rule. It says what your entries say, with the dates you typed, and cannot check them against any court record.
+- It does not choose between two orders that overlap. Only a term that a later term names is shown as replaced.
+- It does not say whether an order is in force or can be enforced. An order or event you did not type is not in it.
+
+Your file and the output hold what you typed. Keep them as private as your papers.
+
+For help with what a date or a status means for your own case, you can ask a lawyer, your court's self-help center, or its family law facilitator.
+
 ## Counting fifth weeks
 
 Every month has at least four of each weekday, and some have a fifth. That matters when something is arranged by the week of the month, such as a class on the fifth Tuesday, because the fifth exists only in some months, and which ones changes every year.
@@ -418,19 +466,19 @@ Each tool has a README with its options, checks and exit statuses: [page-render]
 
 ## When something goes wrong
 
-A command that cannot go ahead prints what is wrong and what to do next on standard error, prints no result, and exits with a status other than 0. For example:
+A command that cannot go ahead prints what is wrong, in most cases with what to do next, on standard error, prints no result, and exits with a status other than 0. For example:
 
     $ python3 -m family_law_toolkit.support --a-ndi 9,500.00 --b-ndi 3500.00 --a-time-percent 15 --children 3 --minimum-wage-hourly 21.00
     python3 -m family_law_toolkit.support: error: --a-ndi is not a decimal number. It has a comma. Write it without one, such as 9500.00. Run with --help to see what each flag means.
 
-| Exit status | Calculator | Compare | The two JavaScript tools | PDF tools |
-|---|---|---|---|---|
-| 0 | The report was printed | The files are identical | The result was printed | The files were written |
-| 1 | | The files differ | It could not run | |
-| 2 | It could not run | It could not run | | It could not run: see each tool's README for 2 to 5 |
+| Exit status | Calculator | Compare | Order timeline | The two JavaScript tools | PDF tools |
+|---|---|---|---|---|---|
+| 0 | The report was printed | The files are identical | The timeline was printed | The result was printed | The files were written |
+| 1 | | The files differ | | It could not run | |
+| 2 | It could not run | It could not run | It could not run | | It could not run: see each tool's README for 2 to 5 |
 
-- **The calculator never shows an income or a cost in a message,** with one exception: when a cost cannot be divided, it prints the two figures it reached. The other tools do repeat what you typed when they cannot use it, such as a path, a page number or a weekday. No message of the compare command or md-table-pdf repeats the text of a file.
-- **"internal error"** means a fault in the toolkit, not in what you typed. To see where it stopped, run the command again with a variable set in front of it:
+- **The calculator never shows an income or a cost in a message,** with one exception: when a cost cannot be divided, it prints the two figures it reached. The other tools do repeat what you typed when they cannot use it, such as a path, a page number or a weekday. No message of the compare command or md-table-pdf repeats the text of a file. The order timeline names a record it refuses by the id in your file, and a field it does not know by its name.
+- **"internal error"** means a fault in the toolkit, not in what you typed. The order timeline is the exception: it prints `internal error; the timeline was not produced` for a fault and also for some files it cannot take, such as one with a list left out or a value of the wrong kind. To see where it stopped, run the command again with a variable set in front of it:
 
       FAMILY_LAW_TOOLKIT_DEBUG=1 python3 -m family_law_toolkit.compare --old draft-1.txt --new draft-2.txt
 
@@ -442,9 +490,10 @@ A command that cannot go ahead prints what is wrong and what to do next on stand
 
 - The calculator, the fifth-week counter and the week calendar read no file of yours, and write only to the terminal.
 - The compare command reads the two files you name, and writes only to the terminal.
+- The order timeline reads the one file you name with `--orders`, and writes to the terminal only.
 - page-render reads the PDF you name and writes into the folder you give with `-o`. It runs poppler's `pdftoppm`, `pdfinfo` and `pdftotext`.
 - md-table-pdf reads the Markdown file you name and a font already on the computer. It writes one PDF: the one you name with `-o`, or one beside the input. It does not replace an existing PDF unless `--overwrite` is given.
-- None of the six uses the network.
+- None of the seven uses the network.
 
 ## Licence
 
