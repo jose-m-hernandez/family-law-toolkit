@@ -22,7 +22,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Both PDF tools name a Python package that is not installed, and the Python they looked in.
 - `docs/architecture.md`: how the code is arranged, how to report a failure, and what to do when the law changes.
 - Tests that read the K table, the multipliers and the low-income hours out of the filed text of FC 4055, run the 88 commands printed in the derivations, keep each layer from importing the ones above it, check that the two week tools agree, and check every link and path the pages name.
-- CI runs the JavaScript tests on Node 22, 24 and 26 and the PDF tools' tests on Linux as well as macOS, and every job has a time limit.
+- CI runs the JavaScript tests on Node 22, 24 and 26 and the PDF tools' tests on Linux, and every job has a time limit.
 - A command that shows, for one date, what the entries you typed about your orders say about each term and about notice of it: `python3 -m family_law_toolkit.timeline --orders FILE --as-of YYYY-MM-DD [--format text|json]`. One column uses only the entries dated on or before that date, the other every entry in the file. It does not say whether an order was followed or whether a notice was enough. A record it cannot take refuses the whole run, with exit status 2. It comes with a skill, `skills/order-timeline/SKILL.md`, an invented example file, `docs/examples/orders.json`, and its behaviour spec, `docs/specs/order-timeline.md`.
 - The README shows part of the `--format markdown` formula table near its top: five rows on invented figures, with a link to the full report.
 
@@ -37,6 +37,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The figures the calculator takes from the law are in one file, `family_law_toolkit/support/statute.py`, and reading and rounding numbers are in `amounts.py`. No figure in any report changes. See `docs/decisions/2026-12-25-the-numbers-from-the-law-live-in-one-file.md`.
 - The README opens with what each tool is for, says how to get the files, and has a section on errors. AGENTS.md, the calculator skill and the PDF tools' READMEs are rewritten to match. AGENTS.md's standing orders are unchanged.
 - CI no longer runs the barred-strings scan and no longer reads its private list; the owner scans each open pull request from their own machine.
+- CI no longer runs on macOS. The PDF tools' tests run on Linux only; the tools still run on macOS and Linux.
 - The notice the tools print and the last line of every `support` report now say that they are not a substitute for the advice of an attorney, and the README and every `support` report now say that California Family Code section 3830(a) bars a court from using software to assist in determining support unless it conforms to Judicial Council rules of court, and that this toolkit is not certified.
 
 ### Removed

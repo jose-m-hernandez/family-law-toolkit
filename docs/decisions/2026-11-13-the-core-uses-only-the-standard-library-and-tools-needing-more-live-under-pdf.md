@@ -6,6 +6,9 @@ Date: 2026-11-13
 > md-table-pdf also draws with Liberation Sans, and poppler is looked for in
 > Homebrew's folders and then on the PATH. The rule is unchanged.
 
+> **Updated 2026-12-29:** CI no longer runs on macOS. The `pdf-tests` job runs on
+> Linux only; the tools still run on macOS and Linux. The rule is unchanged.
+
 ## The rule
 
 > **The core (`family_law_toolkit/`, `ci/`, `tests/`, `js/`) uses only the standard library of its language. A tool that needs third-party software lives under `pdf/` (or a like-named optional folder), lists exact versions in that folder's `requirements.txt`, keeps its tests inside that folder, and has its own CI job; the core's jobs install no third-party packages (they do set up Python and Node).**
