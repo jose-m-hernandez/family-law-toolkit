@@ -5,6 +5,17 @@ Educational; not legal advice; not certified for court filing; consult counsel. 
 
 California Family Code section 3830(a) bars a court from using computer software to assist in determining child or spousal support unless the software conforms to Judicial Council rules of court. This toolkit is not certified.
 
+The figures in this excerpt are invented. The example is for three children. It is part of the `--format markdown` report of the support calculator, and shows the formula amount only, which a court may set differently. The [full report](#the-report-in-markdown) is further down.
+
+| Line | Value | Section |
+|---|---|---|
+| Total net disposable income, TN | 13000.00 | FC 4055(b)(1)(E) |
+| K | 0.247604 | FC 4055(b)(3) |
+| Formula result, CS = K[HN - (H%)(TN)] | 1869.41 | FC 4055(a) |
+| Children multiplier | 2 | FC 4055(b)(4) |
+| Paying parent | Parent A | FC 4055(b)(5) |
+| Support amount | 3738.82 | FC 4055(a), (b)(4) |
+
 Version 0.2.0. There are seven tools:
 
 | To do this | Use | You need |
