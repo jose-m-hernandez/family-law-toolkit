@@ -61,7 +61,7 @@ Unlike the core, they depend on the computer:
 - **poppler:** the version decides the exact pixels, so an image's sha256 can differ between computers.
 - **The font:** Arial on macOS, Liberation Sans on Linux. A character that only one of them has is a character that only one computer can print.
 
-CI runs their tests on macOS and on Linux for that reason.
+CI runs their tests on Linux only, so run them yourself on macOS after a change to either tool.
 
 ## When a run fails
 

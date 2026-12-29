@@ -530,6 +530,6 @@ The PDF tools, with the environment from their section above:
 
     "$OUT/venv/bin/python" pdf/run_tests.py
 
-CI runs the core on Python 3.9 and the latest 3.x, the JavaScript on Node 22, 24 and 26, and the PDF tools on macOS and Linux. A test of a character that the computer's font does not have is skipped, and says so.
+CI runs the core on Python 3.9 and the latest 3.x, the JavaScript on Node 22, 24 and 26, and the PDF tools on Linux. A test of a character that the computer's font does not have is skipped, and says so.
 
 The owner runs a private-string scan on each open pull request from their own machine, with a scanner and list that are not part of this repository; CI does not run it and never holds the list.

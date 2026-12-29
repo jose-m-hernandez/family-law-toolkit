@@ -51,8 +51,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
-            system-packages: brew install poppler
           - os: ubuntu-24.04
             system-packages: sudo apt-get update && sudo apt-get install -y poppler-utils fonts-liberation
     runs-on: ${{ matrix.os }}
